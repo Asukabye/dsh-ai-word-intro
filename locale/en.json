@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "AI word intro",
+    "description": "Select a word or phrase in a chat message and choose “AI intro” in the floating selection pill. A right-sidebar panel explains it through your own OpenAI-compatible endpoint with streaming answers and follow-up questions, and can append the selection and answer to a Markdown note. The API key stays in the local DSH credential store; the plugin does not call the DSH chat model or write to the main session log."
+  }
+}

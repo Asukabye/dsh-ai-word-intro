@@ -1,0 +1,1113 @@
+window.__ModuleLoader__.load({
+  id: '@local/dsh-ai-word-intro',
+  factory(require) {
+    'use strict'
+    const React = require('react')
+    const h = React.createElement
+    const { useState, useEffect, useRef } = React
+
+    const NS = 'aiWordIntro'
+    const KIND = 'ai-word-intro'
+    const TAB_ID = '@local/dsh-ai-word-intro'
+    const MAX_SELECTION = 80
+    const MAX_CONTEXT = 260
+
+    const ZH = {
+      brand: 'AI 介绍',
+      action: 'AI 介绍',
+      actionTitle: '用独立的 AI 接口介绍选中的词',
+      settings: '设置',
+      back: '返回',
+      copy: '复制',
+      copiedSelection: '已复制选中内容',
+      copiedAnswer: '已复制回答',
+      copyFailed: '复制失败',
+      copyTitle: '复制面板中选中的内容，否则复制最近一条回答',
+      userIntro: '介绍一下',
+      emptyTitle: '划词，即刻提问',
+      emptyHint: '在聊天消息中选中词语或短语，点击选区浮动条中的“AI 介绍”。',
+      thinking: '正在思考…',
+      stop: '停止',
+      stopped: '已停止生成',
+      send: '发送',
+      placeholder: '继续提问…',
+      disclaimer: '内容由 AI 生成，请仔细甄别',
+      retry: '重试',
+      requestFailed: '请求失败',
+      settingsTitle: '接口设置',
+      settingsHint: '使用独立的 OpenAI 兼容接口，不调用 DSH 的主对话模型，也不会写入主会话的上下文或日志。',
+      provider: '服务商预设',
+      providerDeepseek: 'DeepSeek',
+      providerCustom: '自定义（OpenAI 兼容）',
+      endpoint: 'API 地址',
+      endpointPlaceholder: 'https://api.deepseek.com/v1/chat/completions',
+      endpointHint: '填写完整的 chat/completions 地址。',
+      model: '模型',
+      modelPlaceholder: 'deepseek-chat',
+      apiKey: 'API Key',
+      apiKeyPlaceholderNew: '粘贴 API Key',
+      apiKeyPlaceholderKeep: '已配置，留空保持不变',
+      apiKeyHint: '仅保存在本机 DSH 凭据存储，不会回显在面板中。',
+      keyConfigured: '已配置 API Key',
+      keyMissing: '未配置 API Key',
+      clearKey: '清除 Key',
+      keyCleared: '已清除 API Key',
+      contextToggle: '附带选区所在段落',
+      contextHint: '默认只发送选中的词语；开启后会附带选区所在的段落（截断至 260 字）。',
+      outputFile: '写入文件',
+      outputFileHint: '“写入笔记”会把选中内容追加为一行“# 选中的内容”、空行、回答，并以空行分隔下一条。需为绝对路径的 .md 文件。',
+      save: '保存',
+      saving: '保存中…',
+      saveFailed: '保存失败',
+      test: '测试连接',
+      testing: '测试中…',
+      testOk: '连接成功',
+      testFail: '连接失败',
+      settingsStateError: '无法读取插件状态',
+      reloadState: '重新加载',
+      missingConfigTitle: '尚未配置 AI 接口',
+      missingConfigHint: '填写 API 地址、模型与 API Key 后即可开始介绍。',
+      openSettings: '打开设置',
+      tooLongTitle: '选中的内容太长了',
+      tooLongHint: '目前只支持 80 个字符以内的词或短语，请缩小选区后再点击“AI 介绍”。',
+      writeNote: '写入笔记',
+      writing: '写入中…',
+      written: '已写入笔记',
+      alreadyInNote: '已在笔记中',
+      writeRetry: '重试写入',
+      writeFailed: '写入失败',
+    }
+
+    const EN = {
+      brand: 'AI intro',
+      action: 'AI intro',
+      actionTitle: 'Explain the selected word with your own AI endpoint',
+      settings: 'Settings',
+      back: 'Back',
+      copy: 'Copy',
+      copiedSelection: 'Selection copied',
+      copiedAnswer: 'Answer copied',
+      copyFailed: 'Copy failed',
+      copyTitle: 'Copy the text selected inside this panel, or the latest answer',
+      userIntro: 'Introduce',
+      emptyTitle: 'Select a word to ask',
+      emptyHint: 'Select a word or phrase in a chat message, then choose “AI intro” in the floating selection pill.',
+      thinking: 'Thinking…',
+      stop: 'Stop',
+      stopped: 'Stopped',
+      send: 'Send',
+      placeholder: 'Ask a follow-up…',
+      disclaimer: 'AI-generated content may be inaccurate. Verify important facts.',
+      retry: 'Retry',
+      requestFailed: 'Request failed',
+      settingsTitle: 'Endpoint settings',
+      settingsHint: 'Uses an independent OpenAI-compatible endpoint. It does not call the DSH chat model, and does not enter the main conversation context or log.',
+      provider: 'Provider preset',
+      providerDeepseek: 'DeepSeek',
+      providerCustom: 'Custom (OpenAI-compatible)',
+      endpoint: 'API endpoint',
+      endpointPlaceholder: 'https://api.deepseek.com/v1/chat/completions',
+      endpointHint: 'Enter the full chat/completions URL.',
+      model: 'Model',
+      modelPlaceholder: 'deepseek-chat',
+      apiKey: 'API key',
+      apiKeyPlaceholderNew: 'Paste the API key',
+      apiKeyPlaceholderKeep: 'Configured; leave blank to keep',
+      apiKeyHint: 'Stored only in this device\u2019s DSH credential store and never shown back in the panel.',
+      keyConfigured: 'API key configured',
+      keyMissing: 'No API key configured',
+      clearKey: 'Clear key',
+      keyCleared: 'API key cleared',
+      contextToggle: 'Include the paragraph around the selection',
+      contextHint: 'Off by default: only the selected word is sent. When on, the surrounding paragraph is attached (trimmed to 260 characters).',
+      outputFile: 'Write to file',
+      outputFileHint: '“Write to note” appends a “# selected text” heading, a blank line and the answer, separated by a blank line. Use an absolute path to a .md file.',
+      save: 'Save',
+      saving: 'Saving…',
+      saveFailed: 'Save failed',
+      test: 'Test connection',
+      testing: 'Testing…',
+      testOk: 'Connection succeeded',
+      testFail: 'Connection failed',
+      settingsStateError: 'Could not read plugin state',
+      reloadState: 'Reload',
+      missingConfigTitle: 'AI endpoint is not configured',
+      missingConfigHint: 'Enter the API endpoint, model and API key to start.',
+      openSettings: 'Open settings',
+      tooLongTitle: 'The selection is too long',
+      tooLongHint: 'Only words and phrases up to 80 characters are supported. Select less text and choose “AI intro” again.',
+      writeNote: 'Write to note',
+      writing: 'Writing…',
+      written: 'Written to note',
+      alreadyInNote: 'Already in note',
+      writeRetry: 'Retry write',
+      writeFailed: 'Write failed',
+    }
+
+    const CSS = `
+.aiwi-sel-action { display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border:0; border-radius:0; background:transparent; color:var(--dsw-alias-label-primary); font:var(--dsw-font-xs-13, inherit); font-size:13px; line-height:1.4; white-space:nowrap; cursor:pointer; }
+.aiwi-sel-action:hover, .aiwi-sel-action:focus-visible { background: var(--dsw-alias-button-floating-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent)); outline:none; }
+.aiwi-sel-action svg { width:13px; height:13px; display:block; flex:none; }
+
+.aiwi-panel, .aiwi-panel * { box-sizing: border-box; }
+.aiwi-panel { display:flex; flex-direction:column; height:100%; min-height:0; min-width:0; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-family: inherit; font-size:13px; line-height:1.6; }
+.aiwi-header { flex:0 0 auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.aiwi-brand { display:flex; align-items:center; gap:7px; min-width:0; flex:1 1 auto; color: var(--dsw-alias-label-primary); font-size:12.5px; font-weight:600; }
+.aiwi-brand > svg { width:18px; height:18px; display:block; flex:none; color: var(--dsw-alias-brand-primary); }
+.aiwi-brand-model { font-weight:400; color:var(--dsw-alias-label-secondary); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.aiwi-header-actions { display:flex; align-items:center; gap:2px; flex-wrap:wrap; }
+.aiwi-button { display:inline-flex; align-items:center; justify-content:center; gap:4px; height:28px; padding:0 8px; border:0; border-radius:7px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; line-height:1; white-space:nowrap; cursor:pointer; }
+.aiwi-button:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); color: var(--dsw-alias-label-primary); }
+.aiwi-button:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:1px; }
+.aiwi-button:disabled { opacity:.45; cursor:default; pointer-events:none; }
+.aiwi-button.is-primary { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, var(--dsw-alias-bg-base)); color: var(--dsw-alias-label-primary); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2)); font-weight: 600; }
+.aiwi-button.is-primary:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, var(--dsw-alias-bg-base)); color: var(--dsw-alias-label-primary); }
+.aiwi-sr-status { flex:0 0 auto; padding:4px 14px 0; color: var(--dsw-alias-label-secondary); font-size:11px; line-height:1.5; }
+.aiwi-chat { flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:16px; padding:16px 14px 18px; scrollbar-width:thin; }
+.aiwi-msg-user { display:flex; justify-content:flex-end; }
+.aiwi-msg-user-bubble { max-width:86%; padding:8px 12px; border-radius:14px 14px 3px 14px; background: var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.65; }
+.aiwi-msg-assistant { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.aiwi-msg-brand-row { display:flex; align-items:center; gap:6px; color:var(--dsw-alias-label-secondary); font-size:11px; font-weight:500; user-select:none; }
+.aiwi-msg-brand-row svg { width:15px; height:15px; display:block; flex:none; color: var(--dsw-alias-brand-primary); }
+.aiwi-answer { color: var(--dsw-alias-label-primary); font-size:13.5px; line-height:1.78; overflow-wrap:anywhere; user-select:text; }
+.aiwi-answer > :first-child { margin-top:0; }
+.aiwi-answer > :last-child { margin-bottom:0; }
+.aiwi-answer p { margin: 0 0 8px; white-space:pre-wrap; }
+.aiwi-answer h4, .aiwi-answer h5, .aiwi-answer h6 { margin:12px 0 6px; font-size:13.5px; font-weight:600; line-height:1.6; }
+.aiwi-answer strong { font-weight:600; }
+.aiwi-answer em { font-style: italic; }
+.aiwi-answer ul, .aiwi-answer ol { margin: 4px 0 10px; padding-left: 20px; }
+.aiwi-answer li { margin: 3px 0; }
+.aiwi-answer code { font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace); font-size: .9em; padding: 1px 4px; border-radius:4px; background: var(--dsw-alias-bg-layer-2); }
+.aiwi-answer pre.aiwi-code-block { margin: 8px 0 10px; padding: 10px 12px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); overflow-x:auto; white-space:pre; font-size:12.5px; line-height:1.6; }
+.aiwi-answer pre.aiwi-code-block code { padding:0; background:transparent; }
+.aiwi-answer a { color: var(--dsw-alias-brand-primary); text-decoration: underline; text-underline-offset:2px; }
+.aiwi-answer blockquote { margin: 6px 0 10px; padding-left: 10px; border-left: 2px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
+.aiwi-msg-actions { display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin-top:2px; }
+.aiwi-msg-status { font-size:11px; color:var(--dsw-alias-label-secondary); }
+.aiwi-msg-status.is-error { color: var(--dsw-alias-state-error-primary); max-width:100%; overflow-wrap:anywhere; }
+.aiwi-error { padding: 8px 10px; border-radius:8px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 9%, transparent); color: var(--dsw-alias-state-error-primary); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.aiwi-missing { padding: 10px 12px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-alias-bg-layer-1); display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
+.aiwi-missing-title { font-weight:600; font-size:13px; }
+.aiwi-missing-hint { color: var(--dsw-alias-label-secondary); font-size:12px; }
+.aiwi-typing { display:inline-flex; gap:4px; align-items:center; height:22px; }
+.aiwi-typing i { width:5px; height:5px; border-radius:50%; background: var(--dsw-alias-label-secondary); opacity:.45; animation: aiwi-blink 1.1s ease-in-out infinite; }
+.aiwi-typing i:nth-child(2) { animation-delay: .14s; }
+.aiwi-typing i:nth-child(3) { animation-delay: .28s; }
+@keyframes aiwi-blink { 0%, 80%, 100% { opacity:.35; transform:translateY(0); } 35% { opacity:1; transform:translateY(-2px); } }
+.aiwi-caret { display:inline-block; width:2px; height:1em; vertical-align:-2px; margin-left:2px; background: var(--dsw-alias-brand-primary); animation: aiwi-caret-blink 1s steps(1) infinite; }
+@keyframes aiwi-caret-blink { 50% { opacity:0; } }
+.aiwi-chat-empty { flex:1 1 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:8px; color: var(--dsw-alias-label-secondary); padding:32px 20px; }
+.aiwi-chat-empty > svg { width:28px; height:28px; color: var(--dsw-alias-brand-primary); opacity:.85; }
+.aiwi-empty-title { font-weight:600; color: var(--dsw-alias-label-primary); font-size:14px; }
+.aiwi-empty-hint { margin:0; font-size:12px; line-height:1.7; max-width:290px; }
+.aiwi-composer { flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:8px 12px 6px; border-top:1px solid var(--dsw-alias-border-l1); }
+.aiwi-input { flex:1 1 auto; min-width:0; height:34px; padding:0 10px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:1.4; outline:none; }
+.aiwi-input:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent); }
+.aiwi-input::placeholder { color: var(--dsw-alias-label-secondary); opacity:.8; }
+.aiwi-footer { flex:0 0 auto; padding:2px 12px 9px; text-align:center; color:var(--dsw-alias-label-secondary); font-size:10.5px; line-height:1.5; opacity:.8; }
+
+.aiwi-settings { flex:1 1 auto; min-height:0; overflow-y:auto; padding:16px 14px 24px; display:flex; flex-direction:column; gap:14px; }
+.aiwi-settings-title { margin:0; font-size:14px; font-weight:600; line-height:1.5; }
+.aiwi-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.aiwi-label { display:block; font-size:12px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.aiwi-help { margin:0; font-size:11.5px; line-height:1.55; color:var(--dsw-alias-label-secondary); }
+.aiwi-text-input, .aiwi-select { width:100%; height:34px; border:1px solid var(--dsw-alias-border-l1); border-radius:9px; padding:0 10px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:1.4; outline:none; }
+.aiwi-select { padding-right:6px; }
+.aiwi-text-input:focus, .aiwi-select:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
+.aiwi-text-input::placeholder { color: var(--dsw-alias-label-secondary); opacity:.8; }
+.aiwi-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.aiwi-switch-row { display:flex; gap:10px; align-items:flex-start; }
+.aiwi-checkbox { margin:2px 0 0; flex:0 0 auto; accent-color: var(--dsw-alias-brand-primary); }
+.aiwi-notice { border-radius:8px; padding:7px 10px; font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+.aiwi-notice.is-ok { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); color: var(--dsw-alias-state-success-primary); }
+.aiwi-notice.is-error { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); color: var(--dsw-alias-state-error-primary); }
+.aiwi-notice.is-info { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .aiwi-typing i, .aiwi-caret { animation: none; }
+}
+`
+
+    function SparkleIcon(props) {
+      const size = props && props.size ? props.size : 16
+      return h('svg', { viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': 'true', focusable: 'false' },
+        h('path', {
+          fill: 'currentColor',
+          d: 'M12 2.4c.9 5 3.3 7.4 8.3 8.3-5 .9-7.4 3.3-8.3 8.3-.9-5-3.3-7.4-8.3-8.3 5-.9 7.4-3.3 8.3-8.3Z',
+        }))
+    }
+
+    /* ------------------------------------------------------------ Markdown */
+
+    function renderInline(text, keyBase) {
+      if (!text) return []
+      const re = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\))/g
+      const out = []
+      let last = 0
+      let match
+      let index = 0
+      while ((match = re.exec(text)) !== null) {
+        if (match.index > last) out.push(text.slice(last, match.index))
+        const token = match[0]
+        const key = keyBase + '-' + (index++)
+        if (token.charAt(0) === '`') {
+          out.push(h('code', { key }, token.slice(1, -1)))
+        } else if (token.startsWith('**')) {
+          out.push(h('strong', { key }, renderInline(token.slice(2, -2), key)))
+        } else if (token.charAt(0) === '*') {
+          out.push(h('em', { key }, renderInline(token.slice(1, -1), key)))
+        } else {
+          const link = /^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/.exec(token)
+          if (link) out.push(h('a', { key, href: link[2], target: '_blank', rel: 'noopener noreferrer' }, link[1]))
+          else out.push(token)
+        }
+        last = match.index + token.length
+      }
+      if (last < text.length) out.push(text.slice(last))
+      return out
+    }
+
+    function renderMarkdown(source) {
+      const text = String(source || '').replace(/\r\n?/g, '\n')
+      const lines = text.split('\n')
+      const blocks = []
+      let i = 0
+      let key = 0
+      const blockStart = (line) => /^\s*(```|#{1,6}\s|[-*+]\s|\d+[.)]\s|>)/.test(line)
+      while (i < lines.length) {
+        const line = lines[i]
+        if (!line.trim()) { i++; continue }
+        if (/^\s*```/.test(line)) {
+          i++
+          const code = []
+          while (i < lines.length && !/^\s*```/.test(lines[i])) { code.push(lines[i]); i++ }
+          if (i < lines.length) i++
+          blocks.push(h('pre', { key: 'b' + (key++), className: 'aiwi-code-block' }, h('code', null, code.join('\n'))))
+          continue
+        }
+        const heading = /^(#{1,6})\s+(.*)$/.exec(line)
+        if (heading) {
+          const level = Math.min(6, heading[1].length + 3)
+          blocks.push(h('h' + level, { key: 'b' + (key++) }, renderInline(heading[2], 'h' + key)))
+          i++
+          continue
+        }
+        if (/^\s*[-*+]\s+/.test(line)) {
+          const items = []
+          while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+            items.push(h('li', { key: 'li' + (items.length) }, renderInline(lines[i].replace(/^\s*[-*+]\s+/, ''), 'u' + key + '-' + items.length)))
+            i++
+          }
+          blocks.push(h('ul', { key: 'b' + (key++) }, items))
+          continue
+        }
+        if (/^\s*\d+[.)]\s+/.test(line)) {
+          const items = []
+          while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
+            items.push(h('li', { key: 'li' + (items.length) }, renderInline(lines[i].replace(/^\s*\d+[.)]\s+/, ''), 'o' + key + '-' + items.length)))
+            i++
+          }
+          blocks.push(h('ol', { key: 'b' + (key++) }, items))
+          continue
+        }
+        if (/^\s*>/.test(line)) {
+          const quote = []
+          while (i < lines.length && /^\s*>/.test(lines[i])) { quote.push(lines[i].replace(/^\s*>\s?/, '')); i++ }
+          blocks.push(h('blockquote', { key: 'b' + (key++) }, renderInline(quote.join('\n'), 'q' + key)))
+          continue
+        }
+        const paragraph = [line]
+        i++
+        while (i < lines.length && lines[i].trim() && !blockStart(lines[i])) { paragraph.push(lines[i]); i++ }
+        blocks.push(h('p', { key: 'b' + (key++) }, renderInline(paragraph.join('\n'), 'p' + key)))
+      }
+      return blocks
+    }
+
+    /* ------------------------------------------------------------ Helpers */
+
+    function normalizeSelection(raw) {
+      return String(raw || '').replace(/\s+/g, ' ').trim()
+    }
+
+    function readSelectionContext(word) {
+      try {
+        const selection = window.getSelection()
+        if (!selection || selection.rangeCount === 0) return ''
+        let node = selection.getRangeAt(0).startContainer
+        if (node && node.nodeType === 3) node = node.parentElement
+        if (!node || typeof node.closest !== 'function') return ''
+        const source = node.closest('[data-text-interaction-source]')
+          || node.closest('p, li, blockquote, td, th, pre, h1, h2, h3, h4, h5, h6')
+        if (!source) return ''
+        const text = String(source.innerText || source.textContent || '').replace(/\s+/g, ' ').trim()
+        if (!text) return ''
+        if (text.length <= MAX_CONTEXT) return text
+        const index = text.toLowerCase().indexOf(word.toLowerCase())
+        if (index < 0) return text.slice(0, MAX_CONTEXT) + '…'
+        const start = Math.max(0, index - 70)
+        const end = Math.min(text.length, index + word.length + 150)
+        return (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '')
+      } catch {
+        return ''
+      }
+    }
+
+    async function writeClipboard(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text)
+          return true
+        }
+      } catch { /* fall through */ }
+      try {
+        const area = document.createElement('textarea')
+        area.value = text
+        area.style.position = 'fixed'
+        area.style.left = '-9999px'
+        area.style.top = '0'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.focus()
+        area.select()
+        const ok = document.execCommand('copy')
+        area.remove()
+        return ok
+      } catch {
+        return false
+      }
+    }
+
+    /* ------------------------------------------------------- Selection action */
+
+    function makeSelectionAction(ctx) {
+      return function AiWordIntroSelectionAction(props) {
+        const t = props.t || ((key) => key)
+        function activate() {
+          let raw = null
+          try { raw = props.readText() } catch { raw = null }
+          if (raw === null) { props.dismiss(); return }
+          const normalized = normalizeSelection(raw)
+          if (!normalized) return
+          const tooLong = normalized.length > MAX_SELECTION
+          const context = tooLong ? '' : readSelectionContext(normalized)
+          try {
+            ctx.sidebarRight.openContent(KIND, {
+              requestId: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+              word: tooLong ? normalized.slice(0, MAX_SELECTION) : normalized,
+              selectedLength: normalized.length,
+              overlong: tooLong,
+              context,
+            }, { key: 'ai-word-intro', destination: 'sidebar' })
+            props.dismiss()
+          } catch (error) {
+            console.error('[ai-word-intro] open panel failed', error)
+            props.dismiss()
+          }
+        }
+        return h(React.Fragment, null,
+          h('style', null, CSS),
+          h('button', {
+            type: 'button',
+            className: 'aiwi-sel-action',
+            'aria-label': t('actionTitle'),
+            title: t('actionTitle'),
+            onPointerDown: (event) => { event.preventDefault() },
+            onClick: activate,
+          }, h(SparkleIcon, { size: 13 }), t('action')))
+      }
+    }
+
+    /* ---------------------------------------------------------- Settings view */
+
+    function SettingsView(props) {
+      const t = props.t
+      const config = props.state && props.state.config ? props.state.config : {}
+      const [provider, setProvider] = useState(config.provider === 'custom' ? 'custom' : 'deepseek')
+      const [endpoint, setEndpoint] = useState(config.endpoint || '')
+      const [model, setModel] = useState(config.model || '')
+      const [contextEnabled, setContextEnabled] = useState(config.contextEnabled === true)
+      const [outputFile, setOutputFile] = useState(config.outputFile || '')
+      const [apiKey, setApiKey] = useState('')
+      const [busyKind, setBusyKind] = useState(null)
+      const [notice, setNotice] = useState(null)
+      const keyConfigured = props.state && props.state.keyConfigured === true
+
+      async function postJson(url, body) {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify(body),
+        })
+        let data = null
+        try { data = await response.json() } catch { data = null }
+        if (!data) return { ok: false, error: 'http_' + response.status, message: 'HTTP ' + response.status }
+        if (!response.ok && data.ok !== false) return { ok: false, error: data.error || 'http_' + response.status, message: data.message || 'HTTP ' + response.status }
+        return data
+      }
+
+      async function save() {
+        if (busyKind) return
+        setBusyKind('saving')
+        setNotice(null)
+        try {
+          const payload = {
+            provider,
+            endpoint: endpoint.trim(),
+            model: model.trim(),
+            contextEnabled,
+            outputFile: outputFile.trim(),
+          }
+          if (apiKey.trim()) payload.apiKey = apiKey.trim()
+          const data = await postJson('/ai-word-intro/settings', payload)
+          if (data.ok === true) {
+            setApiKey('')
+            if (props.onSaved) props.onSaved({ config: data.config, keyConfigured: data.keyConfigured })
+          } else {
+            setNotice({ kind: 'error', text: data.message || t('saveFailed') })
+          }
+        } catch (error) {
+          setNotice({ kind: 'error', text: (error && error.message) || t('saveFailed') })
+        }
+        setBusyKind(null)
+      }
+
+      async function testConnection() {
+        if (busyKind) return
+        setBusyKind('testing')
+        setNotice(null)
+        try {
+          const payload = { provider, endpoint: endpoint.trim(), model: model.trim() }
+          if (apiKey.trim()) payload.apiKey = apiKey.trim()
+          const data = await postJson('/ai-word-intro/test', payload)
+          if (data.ok === true) setNotice({ kind: 'ok', text: t('testOk') + (data.reply ? '：' + data.reply : '') })
+          else setNotice({ kind: 'error', text: (data.message || t('testFail')) })
+        } catch (error) {
+          setNotice({ kind: 'error', text: (error && error.message) || t('testFail') })
+        }
+        setBusyKind(null)
+      }
+
+      async function clearKey() {
+        if (busyKind) return
+        setBusyKind('clearing')
+        setNotice(null)
+        try {
+          const data = await postJson('/ai-word-intro/settings', { clearKey: true })
+          if (data.ok === true) {
+            setApiKey('')
+            if (props.onSaved) props.onSaved({ config: data.config, keyConfigured: data.keyConfigured })
+            else setNotice({ kind: 'ok', text: t('keyCleared') })
+          } else setNotice({ kind: 'error', text: data.message || t('saveFailed') })
+        } catch (error) {
+          setNotice({ kind: 'error', text: (error && error.message) || t('saveFailed') })
+        }
+        setBusyKind(null)
+      }
+
+      function changeProvider(value) {
+        setProvider(value)
+        setNotice(null)
+        if (value === 'deepseek') {
+          setEndpoint('https://api.deepseek.com/v1/chat/completions')
+          setModel('deepseek-chat')
+        }
+      }
+
+      const busy = Boolean(busyKind)
+
+      return h('div', { className: 'aiwi-settings' },
+        h('h3', { className: 'aiwi-settings-title' }, t('settingsTitle')),
+        h('p', { className: 'aiwi-help' }, t('settingsHint')),
+
+        h('label', { className: 'aiwi-field' },
+          h('span', { className: 'aiwi-label' }, t('provider')),
+          h('select', { className: 'aiwi-select', value: provider, onChange: (event) => changeProvider(event.target.value) },
+            h('option', { value: 'deepseek' }, t('providerDeepseek')),
+            h('option', { value: 'custom' }, t('providerCustom')))),
+
+        h('label', { className: 'aiwi-field' },
+          h('span', { className: 'aiwi-label' }, t('endpoint')),
+          h('input', {
+            className: 'aiwi-text-input', type: 'url', value: endpoint, spellCheck: false, autoCapitalize: 'off',
+            placeholder: t('endpointPlaceholder'), onChange: (event) => setEndpoint(event.target.value),
+          }),
+          h('p', { className: 'aiwi-help' }, t('endpointHint'))),
+
+        h('label', { className: 'aiwi-field' },
+          h('span', { className: 'aiwi-label' }, t('model')),
+          h('input', {
+            className: 'aiwi-text-input', type: 'text', value: model, spellCheck: false, autoCapitalize: 'off',
+            placeholder: t('modelPlaceholder'), onChange: (event) => setModel(event.target.value),
+          })),
+
+        h('label', { className: 'aiwi-field' },
+          h('span', { className: 'aiwi-label' }, t('apiKey')),
+          h('input', {
+            className: 'aiwi-text-input', type: 'password', value: apiKey, autoComplete: 'off', spellCheck: false,
+            placeholder: keyConfigured ? t('apiKeyPlaceholderKeep') : t('apiKeyPlaceholderNew'),
+            onChange: (event) => setApiKey(event.target.value),
+          }),
+          h('p', { className: 'aiwi-help' }, (keyConfigured ? t('keyConfigured') + '。 ' : '') + t('apiKeyHint')),
+          keyConfigured ? h('div', { className: 'aiwi-row' },
+            h('button', { type: 'button', className: 'aiwi-button', disabled: busy, onClick: clearKey }, t('clearKey'))) : null),
+
+        h('label', { className: 'aiwi-switch-row' },
+          h('input', {
+            type: 'checkbox', className: 'aiwi-checkbox', checked: contextEnabled,
+            onChange: (event) => setContextEnabled(event.target.checked),
+          }),
+          h('span', null,
+            h('span', { className: 'aiwi-label' }, t('contextToggle')),
+            h('span', { className: 'aiwi-help' }, t('contextHint')))),
+
+        h('label', { className: 'aiwi-field' },
+          h('span', { className: 'aiwi-label' }, t('outputFile')),
+          h('input', {
+            className: 'aiwi-text-input', type: 'text', value: outputFile, spellCheck: false, autoCapitalize: 'off',
+            placeholder: 'D:\\notes\\未分类.md', onChange: (event) => setOutputFile(event.target.value),
+          }),
+          h('p', { className: 'aiwi-help' }, t('outputFileHint'))),
+
+        notice ? h('div', {
+          className: 'aiwi-notice ' + (notice.kind === 'ok' ? 'is-ok' : notice.kind === 'error' ? 'is-error' : 'is-info'),
+          role: notice.kind === 'error' ? 'alert' : 'status',
+        }, notice.text) : null,
+
+        h('div', { className: 'aiwi-row' },
+          h('button', { type: 'button', className: 'aiwi-button is-primary', disabled: busy, onClick: save }, busyKind === 'saving' ? t('saving') : t('save')),
+          h('button', { type: 'button', className: 'aiwi-button', disabled: busy, onClick: testConnection }, busyKind === 'testing' ? t('testing') : t('test'))))
+    }
+
+    /* --------------------------------------------------------------- Panel */
+
+    function makePanel(ctx) {
+      return function AiWordIntroPanel(props) {
+        const t = props.t || ((key) => key)
+        const tabInfo = typeof props.useTabInfo === 'function' ? props.useTabInfo() : null
+        const nav = tabInfo && tabInfo.tab ? tabInfo.tab.navigation : null
+        const params = (nav && nav.params) || {}
+        const revision = nav ? nav.revision : 0
+        const word = typeof params.word === 'string' ? params.word : ''
+        const overlong = params.overlong === true
+        const selectedLength = typeof params.selectedLength === 'number' ? params.selectedLength : word.length
+
+        const [messages, setMessages] = useState([])
+        const [draft, setDraft] = useState('')
+        const [busy, setBusy] = useState(false)
+        const [canFollowup, setCanFollowup] = useState(false)
+        const [settingsOpen, setSettingsOpen] = useState(false)
+        const [serverState, setServerState] = useState(null)
+        const [stateError, setStateError] = useState('')
+        const [stateStamp, setStateStamp] = useState(0)
+        const [copyNote, setCopyNote] = useState('')
+
+        const epochRef = useRef(0)
+        const abortRef = useRef(null)
+        const stopRequestedRef = useRef(false)
+        const historyRef = useRef([])
+        const seqRef = useRef(0)
+        const chatRef = useRef(null)
+        const copyTimerRef = useRef(null)
+        const mountedRef = useRef(true)
+
+        useEffect(() => {
+          mountedRef.current = true
+          return () => {
+            mountedRef.current = false
+            if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current)
+            if (abortRef.current) { try { abortRef.current.abort() } catch { /* ignore */ } }
+          }
+        }, [])
+
+        useEffect(() => {
+          epochRef.current += 1
+          const epoch = epochRef.current
+          if (abortRef.current) { try { abortRef.current.abort() } catch { /* ignore */ } }
+          abortRef.current = null
+          historyRef.current = []
+          setBusy(false)
+          setCanFollowup(false)
+          setDraft('')
+          setSettingsOpen(false)
+          setCopyNote('')
+          setMessages([])
+          void refreshState(epoch)
+          if (word && !overlong) beginInitial(epoch, word, typeof params.context === 'string' ? params.context : '')
+          return () => {
+            if (abortRef.current) { try { abortRef.current.abort() } catch { /* ignore */ } }
+          }
+        }, [revision])
+
+        async function refreshState(epoch) {
+          try {
+            const response = await fetch('/ai-word-intro/state', { headers: { accept: 'application/json' }, cache: 'no-store' })
+            let data = null
+            try { data = await response.json() } catch { data = null }
+            if (!response.ok || !data || data.ok !== true) throw new Error((data && data.message) || ('HTTP ' + response.status))
+            if (!mountedRef.current) return
+            if (epoch !== undefined && epoch !== epochRef.current) return
+            setServerState({ config: data.config, keyConfigured: data.keyConfigured === true })
+            setStateError('')
+            setStateStamp((value) => value + 1)
+          } catch (error) {
+            if (!mountedRef.current) return
+            if (epoch !== undefined && epoch !== epochRef.current) return
+            setStateError((error && error.message) || String(error))
+          }
+        }
+
+        function updateMessage(id, patch) {
+          if (!mountedRef.current) return
+          setMessages((previous) => previous.map((message) => message.id === id
+            ? { ...message, ...(typeof patch === 'function' ? patch(message) : patch) }
+            : message))
+        }
+
+        async function runRequest(turn, requestBody) {
+          const epoch = turn.epoch
+          const controller = new AbortController()
+          if (abortRef.current) { try { abortRef.current.abort() } catch { /* ignore */ } }
+          abortRef.current = controller
+          stopRequestedRef.current = false
+          const historyBefore = historyRef.current.slice()
+          setBusy(true)
+          let text = ''
+          let streamedDone = false
+
+          try {
+            const response = await fetch('/ai-word-intro/explain', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+              body: JSON.stringify(requestBody),
+              signal: controller.signal,
+            })
+            if (!response.ok) {
+              let payload = null
+              try { payload = await response.json() } catch { payload = null }
+              const error = new Error((payload && (payload.message || payload.error)) || ('HTTP ' + response.status))
+              error.code = (payload && payload.error) || ('http_' + response.status)
+              throw error
+            }
+            const contentType = (response.headers.get('content-type') || '').toLowerCase()
+            if (!contentType.includes('text/event-stream') || !response.body) {
+              let payload = null
+              try { payload = await response.json() } catch { payload = null }
+              const error = new Error((payload && (payload.message || payload.error)) || '服务返回了无法识别的响应。')
+              error.code = (payload && payload.error) || 'invalid_response'
+              throw error
+            }
+            const reader = response.body.getReader()
+            const decoder = new TextDecoder()
+            let buffer = ''
+            const handleBlock = (block) => {
+              for (const rawLine of block.split('\n')) {
+                const line = rawLine.replace(/\r$/, '')
+                if (!line.startsWith('data:')) continue
+                const data = line.slice(5).trim()
+                if (!data) continue
+                let event
+                try { event = JSON.parse(data) } catch { continue }
+                if (!event || typeof event !== 'object') continue
+                if (event.type === 'start') {
+                  if (turn.kind === 'initial' && typeof event.prompt === 'string') {
+                    historyRef.current = [{ role: 'user', content: event.prompt }]
+                  }
+                } else if (event.type === 'delta') {
+                  if (typeof event.text === 'string' && event.text) {
+                    text += event.text
+                    updateMessage(turn.assistantId, { text })
+                  }
+                } else if (event.type === 'done') {
+                  streamedDone = true
+                } else if (event.type === 'error') {
+                  const error = new Error(event.message || '请求失败。')
+                  error.code = event.code || 'upstream_error'
+                  throw error
+                }
+              }
+            }
+            for (;;) {
+              const { value, done } = await reader.read()
+              if (done) break
+              buffer += decoder.decode(value, { stream: true })
+              buffer = buffer.replace(/\r\n/g, '\n')
+              let boundary
+              while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+                const block = buffer.slice(0, boundary)
+                buffer = buffer.slice(boundary + 2)
+                if (block.trim()) handleBlock(block)
+              }
+            }
+            if (buffer.trim()) handleBlock(buffer)
+            if (!streamedDone) {
+              const error = new Error('连接中断，回答尚未完整返回。请重试。')
+              error.code = 'stream_interrupted'
+              throw error
+            }
+            if (!text.trim()) {
+              const error = new Error('接口没有返回内容。请重试，或在设置中更换模型。')
+              error.code = 'empty_response'
+              throw error
+            }
+            if (!mountedRef.current || epoch !== epochRef.current || abortRef.current !== controller) return
+            if (turn.kind === 'initial') {
+              const base = historyRef.current.length > 0 ? historyRef.current : [{ role: 'user', content: '请介绍这个词语：' + word }]
+              historyRef.current = [...base, { role: 'assistant', content: text }]
+            } else {
+              historyRef.current = [...historyBefore, { role: 'user', content: turn.question }, { role: 'assistant', content: text }]
+            }
+            updateMessage(turn.assistantId, { text, pending: false, status: 'done', errorMessage: '', errorCode: '' })
+            setCanFollowup(true)
+          } catch (error) {
+            if (epoch !== epochRef.current || !mountedRef.current) return
+            if (abortRef.current !== controller) return
+            if (controller.signal.aborted && stopRequestedRef.current) {
+              if (text.trim()) {
+                if (turn.kind === 'initial') {
+                  const base = historyRef.current.length > 0 ? historyRef.current.filter((m) => m.role === 'user') : [{ role: 'user', content: '请介绍这个词语：' + word }]
+                  historyRef.current = [...base, { role: 'assistant', content: text }]
+                } else {
+                  historyRef.current = [...historyBefore, { role: 'user', content: turn.question }, { role: 'assistant', content: text }]
+                }
+                updateMessage(turn.assistantId, { text, pending: false, status: 'stopped' })
+                setCanFollowup(true)
+              } else {
+                historyRef.current = historyBefore
+                updateMessage(turn.assistantId, {
+                  pending: false,
+                  status: 'stopped',
+                  retryKind: turn.kind,
+                  retryQuestion: turn.question || '',
+                })
+                setCanFollowup(historyBefore.length > 0)
+              }
+            } else {
+              const code = (error && error.code) || 'request_failed'
+              const message = (error && error.message) || String(error)
+              historyRef.current = historyBefore
+              updateMessage(turn.assistantId, {
+                pending: false,
+                status: code === 'not_configured' || code === 'invalid_endpoint' ? 'config-missing' : 'error',
+                errorCode: code,
+                errorMessage: message,
+                retryKind: turn.kind,
+                retryQuestion: turn.question || '',
+              })
+              setCanFollowup(historyBefore.length > 0)
+            }
+          } finally {
+            if (epoch === epochRef.current && mountedRef.current && abortRef.current === controller) {
+              abortRef.current = null
+              setBusy(false)
+            }
+          }
+        }
+
+        function beginInitial(epoch, wordValue, contextValue) {
+          historyRef.current = []
+          const userId = ++seqRef.current
+          const assistantId = ++seqRef.current
+          setMessages([
+            { id: userId, role: 'user', text: t('userIntro') + ' ' + wordValue },
+            { id: assistantId, role: 'assistant', text: '', pending: true, status: 'streaming' },
+          ])
+          stopRequestedRef.current = false
+          void runRequest({ kind: 'initial', epoch, assistantId }, { word: wordValue, context: contextValue || '' })
+        }
+
+        function sendFollowup() {
+          if (busy || abortRef.current) return
+          const question = draft.trim()
+          if (!question) return
+          setDraft('')
+          const userId = ++seqRef.current
+          const assistantId = ++seqRef.current
+          setMessages((previous) => [
+            ...previous,
+            { id: userId, role: 'user', text: question },
+            { id: assistantId, role: 'assistant', text: '', pending: true, status: 'streaming' },
+          ])
+          stopRequestedRef.current = false
+          void runRequest({ kind: 'followup', epoch: epochRef.current, assistantId, question }, {
+            word,
+            question,
+            history: historyRef.current.slice(),
+          })
+        }
+
+        function stopGeneration() {
+          if (!abortRef.current) return
+          stopRequestedRef.current = true
+          try { abortRef.current.abort() } catch { /* ignore */ }
+        }
+
+        function retryMessage(message) {
+          if (busy) return
+          if (message.status === 'config-missing') { setSettingsOpen(true); return }
+          if (message.retryKind === 'initial') {
+            beginInitial(epochRef.current, word, typeof params.context === 'string' ? params.context : '')
+            return
+          }
+          if (message.retryKind === 'followup' && message.retryQuestion) {
+            const question = message.retryQuestion
+            const userId = ++seqRef.current
+            const assistantId = ++seqRef.current
+            setMessages((previous) => {
+              const index = previous.findIndex((item) => item.id === message.id)
+              if (index < 0) return previous
+              const next = previous.slice()
+              next.splice(index, 1)
+              if (index > 0 && next[index - 1] && next[index - 1].role === 'user') next.splice(index - 1, 1)
+              next.push({ id: userId, role: 'user', text: question })
+              next.push({ id: assistantId, role: 'assistant', text: '', pending: true, status: 'streaming' })
+              return next
+            })
+            stopRequestedRef.current = false
+            void runRequest({ kind: 'followup', epoch: epochRef.current, assistantId, question }, {
+              word,
+              question,
+              history: historyRef.current.slice(),
+            })
+          }
+        }
+
+        function copyFromPanel() {
+          let selected = ''
+          try {
+            const selection = window.getSelection()
+            if (selection && !selection.isCollapsed && chatRef.current && selection.anchorNode && selection.focusNode
+              && chatRef.current.contains(selection.anchorNode) && chatRef.current.contains(selection.focusNode)) {
+              selected = selection.toString().trim()
+            }
+          } catch { selected = '' }
+          let latest = ''
+          for (let index = messages.length - 1; index >= 0; index--) {
+            const message = messages[index]
+            if (message.role === 'assistant' && typeof message.text === 'string' && message.text.trim()) { latest = message.text; break }
+          }
+          const text = selected || latest
+          if (!text) return
+          writeClipboard(text).then((ok) => {
+            if (!mountedRef.current) return
+            if (!ok) { setCopyNote(t('copyFailed')); return }
+            setCopyNote(selected ? t('copiedSelection') : t('copiedAnswer'))
+            if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current)
+            copyTimerRef.current = window.setTimeout(() => { if (mountedRef.current) setCopyNote('') }, 2000)
+          })
+        }
+
+        async function writeToNote(message) {
+          if (!message || !message.text || message.writeState === 'writing' || message.writeState === 'written' || message.writeState === 'exists') return
+          updateMessage(message.id, { writeState: 'writing', writeError: '' })
+          try {
+            const response = await fetch('/ai-word-intro/write', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', accept: 'application/json' },
+              body: JSON.stringify({ word, answer: message.text }),
+            })
+            let data = null
+            try { data = await response.json() } catch { data = null }
+            if (!response.ok || !data || data.ok !== true) throw new Error((data && data.message) || ('HTTP ' + response.status))
+            updateMessage(message.id, {
+              writeState: data.status === 'exists' ? 'exists' : 'written',
+              writePath: data.path || '',
+              writeError: '',
+            })
+          } catch (error) {
+            updateMessage(message.id, { writeState: 'error', writeError: (error && error.message) || t('writeFailed') })
+          }
+        }
+
+        function handleSaved(payload) {
+          setServerState({ config: payload.config, keyConfigured: payload.keyConfigured === true })
+          setStateError('')
+          setStateStamp((value) => value + 1)
+          setSettingsOpen(false)
+          // Saving an output path, clearing a key, or changing settings while a
+          // conversation already exists must not wipe that conversation. Only
+          // start the first explanation when there is no answer yet.
+          const hasAnswer = messages.some((message) => message.role === 'assistant'
+            && typeof message.text === 'string' && message.text.length > 0)
+          if (word && !overlong && !busy && !hasAnswer) {
+            beginInitial(epochRef.current, word, typeof params.context === 'string' ? params.context : '')
+          }
+        }
+
+        function renderAssistant(message) {
+          const status = message.status
+          let content = null
+          if (status === 'config-missing') {
+            content = h('div', { className: 'aiwi-missing' },
+              h('div', { className: 'aiwi-missing-title' }, t('missingConfigTitle')),
+              h('div', { className: 'aiwi-missing-hint' }, message.errorMessage || t('missingConfigHint')),
+              h('button', { type: 'button', className: 'aiwi-button is-primary', onClick: () => setSettingsOpen(true) }, t('openSettings')))
+          } else if (status === 'error') {
+            content = h(React.Fragment, null,
+              h('div', { className: 'aiwi-error', role: 'alert' }, message.errorMessage || t('requestFailed')),
+              h('div', { className: 'aiwi-msg-actions' },
+                h('button', { type: 'button', className: 'aiwi-button', onClick: () => retryMessage(message) }, t('retry')),
+                h('button', { type: 'button', className: 'aiwi-button', onClick: () => setSettingsOpen(true) }, t('openSettings'))))
+          } else if (status === 'stopped' && !message.text) {
+            content = h(React.Fragment, null,
+              h('div', { className: 'aiwi-msg-status' }, t('stopped')),
+              h('div', { className: 'aiwi-msg-actions' },
+                h('button', { type: 'button', className: 'aiwi-button', onClick: () => retryMessage(message) }, t('retry'))))
+          } else {
+            const state = message.writeState || 'idle'
+            const label = state === 'writing' ? t('writing')
+              : state === 'written' ? t('written')
+              : state === 'exists' ? t('alreadyInNote')
+              : state === 'error' ? t('writeRetry')
+              : t('writeNote')
+            content = h(React.Fragment, null,
+              message.text
+                ? h('div', { className: 'aiwi-answer' }, renderMarkdown(message.text), message.pending ? h('span', { className: 'aiwi-caret', 'aria-hidden': 'true' }) : null)
+                : (message.pending ? h('div', { className: 'aiwi-typing', role: 'status', 'aria-label': t('thinking') }, h('i'), h('i'), h('i')) : null),
+              !message.pending && message.text
+                ? h('div', { className: 'aiwi-msg-actions' },
+                    h('button', {
+                      type: 'button',
+                      className: 'aiwi-button',
+                      disabled: state === 'writing' || state === 'written' || state === 'exists',
+                      title: message.writePath || undefined,
+                      onClick: () => { void writeToNote(message) },
+                    }, label),
+                    state === 'error' && message.writeError
+                      ? h('span', { className: 'aiwi-msg-status is-error', role: 'status' }, message.writeError)
+                      : null,
+                    state === 'written' || state === 'exists'
+                      ? h('span', { className: 'aiwi-msg-status', role: 'status' }, message.writePath || '')
+                      : null)
+                : null,
+              status === 'stopped' && message.text
+                ? h('div', { className: 'aiwi-msg-status' }, t('stopped'))
+                : null)
+          }
+          return h('div', { className: 'aiwi-msg-assistant', key: message.id },
+            h('div', { className: 'aiwi-msg-brand-row' }, h(SparkleIcon, { size: 15 }), h('span', null, t('brand'))),
+            content)
+        }
+
+        const latestAnswer = (() => {
+          for (let index = messages.length - 1; index >= 0; index--) {
+            const message = messages[index]
+            if (message.role === 'assistant' && typeof message.text === 'string' && message.text.trim()) return message.text
+          }
+          return ''
+        })()
+        const modelLabel = serverState && serverState.config ? serverState.config.model : ''
+        const settingsKey = 'settings-' + stateStamp
+
+        let body
+        if (settingsOpen) {
+          if (serverState) {
+            body = h(SettingsView, {
+              key: 'settings-' + stateStamp,
+              t,
+              state: serverState,
+              onSaved: handleSaved,
+            })
+          } else if (stateError) {
+            body = h('div', { className: 'aiwi-settings' },
+              h('h3', { className: 'aiwi-settings-title' }, t('settingsTitle')),
+              h('div', { className: 'aiwi-error', role: 'alert' }, t('settingsStateError') + '：' + stateError),
+              h('div', { className: 'aiwi-row' },
+                h('button', { type: 'button', className: 'aiwi-button', onClick: () => { void refreshState(epochRef.current) } }, t('reloadState'))))
+          } else {
+            body = h('div', { className: 'aiwi-settings' }, h('p', { className: 'aiwi-help' }, t('thinking')))
+          }
+        } else if (overlong) {
+          body = h('div', { className: 'aiwi-chat-empty' },
+            h('div', { className: 'aiwi-empty-title' }, t('tooLongTitle')),
+            h('p', { className: 'aiwi-empty-hint' }, t('tooLongHint')),
+            h('p', { className: 'aiwi-help' }, selectedLength + ' / ' + MAX_SELECTION))
+        } else if (!word) {
+          body = h('div', { className: 'aiwi-chat-empty' },
+            h(SparkleIcon, { size: 28 }),
+            h('div', { className: 'aiwi-empty-title' }, t('emptyTitle')),
+            h('p', { className: 'aiwi-empty-hint' }, t('emptyHint')),
+            h('button', { type: 'button', className: 'aiwi-button is-primary', onClick: () => setSettingsOpen(true) }, t('openSettings')))
+        } else {
+          body = h(React.Fragment, null,
+            h('div', { className: 'aiwi-chat', ref: chatRef },
+              messages.map((message) => message.role === 'user'
+                ? h('div', { className: 'aiwi-msg-user', key: message.id },
+                    h('div', { className: 'aiwi-msg-user-bubble' }, message.text))
+                : renderAssistant(message))),
+            (canFollowup || busy)
+              ? h(React.Fragment, null,
+                  h('div', { className: 'aiwi-composer' },
+                    h('input', {
+                      className: 'aiwi-input', type: 'text', value: draft, placeholder: t('placeholder'),
+                      'aria-label': t('placeholder'), spellCheck: false,
+                      onChange: (event) => setDraft(event.target.value),
+                      onKeyDown: (event) => {
+                        if (event.key === 'Enter' && !(event.nativeEvent && event.nativeEvent.isComposing)) {
+                          event.preventDefault()
+                          sendFollowup()
+                        }
+                      },
+                    }),
+                    busy ? h('button', { type: 'button', className: 'aiwi-button', onClick: stopGeneration }, t('stop')) : null,
+                    h('button', {
+                      type: 'button', className: 'aiwi-button is-primary',
+                      disabled: busy || !draft.trim(), onClick: sendFollowup,
+                    }, t('send'))),
+                  h('div', { className: 'aiwi-footer' }, t('disclaimer')))
+              : null)
+        }
+
+        return h(React.Fragment, null,
+          h('style', null, CSS),
+          h('div', { className: 'aiwi-panel' },
+            h('div', { className: 'aiwi-header' },
+              h('div', { className: 'aiwi-brand' },
+                h(SparkleIcon, { size: 18 }),
+                h('span', null, t('brand')),
+                modelLabel ? h('span', { className: 'aiwi-brand-model' }, modelLabel) : null),
+              h('div', { className: 'aiwi-header-actions' },
+                h('button', {
+                  type: 'button', className: 'aiwi-button', 'aria-label': t('copy'), title: t('copyTitle'),
+                  disabled: !latestAnswer, onClick: copyFromPanel,
+                }, t('copy')),
+                h('button', {
+                  type: 'button', className: 'aiwi-button', 'aria-pressed': settingsOpen ? 'true' : 'false',
+                  onClick: () => setSettingsOpen((value) => !value),
+                }, settingsOpen ? t('back') : t('settings')))),
+            copyNote ? h('div', { className: 'aiwi-sr-status', role: 'status' }, copyNote) : null,
+            body))
+      }
+    }
+
+    return {
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(NS, 'zh', ZH), 'ai-word-intro: zh copy')
+        ctx.effect(() => ctx.locale.register(NS, 'en', EN), 'ai-word-intro: en copy')
+
+        const bundle = ctx.locale.bind(NS)
+        ctx.effect(() => ctx.sidebarRightTabs.register({
+          id: TAB_ID,
+          kind: KIND,
+          title: () => bundle('brand'),
+        }), 'ai-word-intro: rightbar tab type')
+
+        ctx.slots.inject('conversation.chat.selection-actions', () => ctx.slots.register({
+          name: 'conversation.chat.selection-actions',
+          id: 'ai-word-intro',
+          order: 20,
+          locale: NS,
+          label: () => bundle('action'),
+        }, makeSelectionAction(ctx)))
+
+        ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+          name: 'sidebar.right.pane.tab',
+          key: TAB_ID,
+          locale: NS,
+        }, makePanel(ctx)))
+      },
+    }
+  },
+})

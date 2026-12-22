@@ -1,0 +1,9 @@
+- insert:
+    - id: ai-word-intro
+      name: '@local/dsh-ai-word-intro'
+      config:
+        provider: deepseek
+        endpoint: 'https://api.deepseek.com/v1/chat/completions'
+        model: 'deepseek-chat'
+        contextEnabled: false
+        outputFile: ''

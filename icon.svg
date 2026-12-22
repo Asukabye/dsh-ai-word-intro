@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="aiwiIconGradient" x1="8" y1="5" x2="28" y2="25" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6D8BFF"/>
+      <stop offset="1" stop-color="#3B55E6"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 5.2c.95 5.25 3.4 7.7 8.65 8.65-5.25.95-7.7 3.4-8.65 8.65-.95-5.25-3.4-7.7-8.65-8.65 5.25-.95 7.7-3.4 8.65-8.65Z" fill="url(#aiwiIconGradient)"/>
+  <rect x="7" y="26.4" width="22" height="3.4" rx="1.7" fill="#4D6BFE" opacity=".5"/>
+</svg>
