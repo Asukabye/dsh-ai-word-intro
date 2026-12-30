@@ -9,6 +9,9 @@ window.__ModuleLoader__.load({
     const NS = 'aiWordIntro'
     const KIND = 'ai-word-intro'
     const TAB_ID = '@local/dsh-ai-word-intro'
+    const NOTES_KIND = 'ai-word-intro-notes'
+    const NOTES_TAB_ID = '@local/dsh-ai-word-intro/notes'
+    const HIGHLIGHT_NAME = 'aiwi-saved-quotes'
     const MAX_SELECTION = 80
     const MAX_CONTEXT = 260
     const DEFAULT_CONFIRM_TURNS = 7
@@ -88,6 +91,32 @@ window.__ModuleLoader__.load({
       confirmTurns: '“确认：”附带的最近对话轮数 n',
       confirmTurnsHint: '提问以“确认：”开头时，会把主对话最近 n 轮（1 轮 = 用户 1 条 + 助手回答）发送到上面的独立 API 作为确认依据。推荐 7；设为 0 则不带主对话上下文，范围 0–20。',
       confirmTurnsInvalid: '轮数 n 必须是 0–20 的整数。',
+      notesButton: '笔记',
+      notesButtonTitle: '打开 AI 笔记总览',
+      notesFooter: 'AI 笔记',
+      notesGuideTitle: 'AI 笔记总览',
+      notesGuideDesc: '查看已写入 Markdown 的划词笔记；点击原文位置的“笔记”标记可直接定位。',
+      notesTitle: 'AI 笔记',
+      notesSearch: '搜索词条或解释…',
+      notesCount: '共 {total} 条 · {anchored} 条已关联原文',
+      notesRefresh: '刷新',
+      notesLoading: '正在读取笔记…',
+      notesEmpty: '还没有笔记',
+      notesEmptyHint: '在回答下点击“写入笔记”后，笔记会出现在这里，并在原文位置显示“笔记”标记。',
+      notesNoMatch: '没有匹配的笔记',
+      notesEmptyAnswer: '（这条只有词条，暂无解释内容）',
+      notesAnchored: '原文标记 ×{count}',
+      notesUnanchored: '未关联原文',
+      notesNoFileTitle: '尚未配置写入文件',
+      notesNoFileHint: '请先在“AI 介绍”面板的“设置”中填写 Markdown 文件路径。',
+      notesErrorTitle: '无法读取笔记',
+      notesReadError: '读取笔记失败',
+      notesHint: '点击消息里的“笔记”标记，可直接定位到对应条目。',
+      markerLabel: '笔记',
+      markerTitle: '查看笔记：{word}',
+      markerCountTitle: '查看这条原文关联的 {count} 条笔记',
+      notesOpenFailed: '无法打开笔记总览，请先打开一个会话。',
+      notesFocusMissing: '对应的笔记条目可能已在文件中被修改或删除。',
     }
 
     const EN = {
@@ -162,6 +191,32 @@ window.__ModuleLoader__.load({
       confirmTurns: 'Recent rounds n for “确认：” prompts',
       confirmTurnsHint: 'When a question starts with “确认：”, the last n rounds of the main conversation (1 user + 1 assistant reply counts as one round) are sent to the independent API as confirmation evidence. Recommended: 7; 0 disables main-chat context. Range 0–20.',
       confirmTurnsInvalid: 'Rounds n must be an integer from 0 to 20.',
+      notesButton: 'Notes',
+      notesButtonTitle: 'Open the AI notes overview',
+      notesFooter: 'AI notes',
+      notesGuideTitle: 'AI notes overview',
+      notesGuideDesc: 'View word notes written to Markdown; click a “Note” marker in a message to jump to its entry.',
+      notesTitle: 'AI notes',
+      notesSearch: 'Search words or explanations…',
+      notesCount: '{total} entries · {anchored} linked to original text',
+      notesRefresh: 'Refresh',
+      notesLoading: 'Reading notes…',
+      notesEmpty: 'No notes yet',
+      notesEmptyHint: 'Choose “Write to note” under an answer and the note will appear here, with a “Note” marker on the original message text.',
+      notesNoMatch: 'No matching notes',
+      notesEmptyAnswer: '(This entry has a word only, with no explanation yet)',
+      notesAnchored: 'Original marker ×{count}',
+      notesUnanchored: 'Not linked to original text',
+      notesNoFileTitle: 'No output file configured',
+      notesNoFileHint: 'Open “AI intro” → “Settings” and enter a Markdown file path first.',
+      notesErrorTitle: 'Could not read notes',
+      notesReadError: 'Failed to read notes',
+      notesHint: 'Click a “Note” marker in a message to jump straight to that entry.',
+      markerLabel: 'Note',
+      markerTitle: 'View note: {word}',
+      markerCountTitle: 'View {count} notes linked to this text',
+      notesOpenFailed: 'Could not open the notes overview. Open a session first.',
+      notesFocusMissing: 'The linked note may have been edited or removed in the file.',
     }
 
     const CSS = `
@@ -250,8 +305,55 @@ window.__ModuleLoader__.load({
 .aiwi-notice.is-error { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); color: var(--dsw-alias-state-error-primary); }
 .aiwi-notice.is-info { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); }
 
+/* Notes overview (right sidebar tab) */
+.aiwi-notes { overflow:hidden; }
+.aiwi-notes-title-wrap { display:flex; align-items:center; gap:6px; min-width:0; flex:1 1 auto; }
+.aiwi-notes-count { color:var(--dsw-alias-label-secondary); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.aiwi-notes-toolbar { flex:0 0 auto; display:flex; flex-direction:column; gap:6px; padding:10px 12px 8px; }
+.aiwi-notes-search { width:100%; }
+.aiwi-notes-hint { margin:0; font-size:11px; line-height:1.5; color:var(--dsw-alias-label-secondary); }
+.aiwi-notes-list { flex:1 1 auto; min-height:0; overflow-y:auto; padding:4px 12px 18px; display:flex; flex-direction:column; gap:10px; scrollbar-width:thin; }
+.aiwi-note-card { padding:10px 11px 11px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:var(--dsw-alias-bg-layer-1); transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease; }
+.aiwi-note-card.is-focused { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, var(--dsw-alias-bg-layer-1)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
+.aiwi-note-head { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+.aiwi-note-word { margin:0; font-size:13.5px; font-weight:600; line-height:1.55; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
+.aiwi-note-word::before { content:'# '; color:var(--dsw-alias-label-secondary); font-weight:400; }
+.aiwi-note-tags { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.aiwi-note-tag { display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border-radius:999px; font-size:10.5px; line-height:1.5; color:var(--dsw-alias-label-secondary); background:var(--dsw-alias-bg-layer-2); white-space:nowrap; }
+.aiwi-note-tag.is-anchored { color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); }
+.aiwi-note-answer { margin-top:6px; color:var(--dsw-alias-label-primary); font-size:12.5px; line-height:1.7; overflow-wrap:anywhere; user-select:text; }
+.aiwi-note-answer .aiwi-answer { font-size:12.5px; line-height:1.7; }
+.aiwi-note-answer p { margin:0 0 6px; white-space:pre-wrap; }
+.aiwi-note-answer p:last-child { margin-bottom:0; }
+.aiwi-note-answer ul, .aiwi-note-answer ol { margin:2px 0 8px; padding-left:19px; }
+.aiwi-note-answer h4, .aiwi-note-answer h5, .aiwi-note-answer h6 { margin:8px 0 4px; font-size:12.5px; font-weight:600; }
+.aiwi-note-answer code { font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace); font-size:.9em; padding:1px 4px; border-radius:4px; background:var(--dsw-alias-bg-layer-2); }
+.aiwi-note-answer pre.aiwi-code-block { margin:6px 0 8px; padding:8px 10px; border-radius:8px; background:var(--dsw-alias-bg-layer-2); overflow-x:auto; white-space:pre; font-size:12px; }
+.aiwi-note-answer pre.aiwi-code-block code { padding:0; background:transparent; }
+.aiwi-note-answer a { color:var(--dsw-alias-brand-primary); }
+.aiwi-note-answer blockquote { margin:4px 0 8px; padding-left:9px; border-left:2px solid var(--dsw-alias-border-l2); color:var(--dsw-alias-label-secondary); }
+.aiwi-note-empty-answer { color:var(--dsw-alias-label-secondary); font-style:italic; }
+.aiwi-notes-state { flex:1 1 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:8px; padding:24px 20px; color:var(--dsw-alias-label-secondary); }
+.aiwi-notes-state-title { font-size:13.5px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.aiwi-notes-state-hint { margin:0; font-size:12px; line-height:1.7; max-width:290px; }
+.aiwi-notes-missing-focus { margin:0 0 2px; padding:7px 9px; border-radius:8px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); color: var(--dsw-alias-label-primary); font-size:11.5px; line-height:1.55; }
+
+/* Inline markers on saved quote positions (fixed DOM overlay outside the chat DOM) */
+.aiwi-marker-layer { position:fixed; inset:0; z-index:80; pointer-events:none; overflow:hidden; }
+.aiwi-quote-marker { position:fixed; z-index:81; display:inline-flex; align-items:center; justify-content:center; gap:2px; height:16px; padding:0 4px; border:1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l2)); border-radius:5px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-brand-primary); font:inherit; font-size:10px; font-weight:600; line-height:1; letter-spacing:0; white-space:nowrap; cursor:pointer; pointer-events:auto; box-shadow:0 1px 3px color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent); transform-origin:left bottom; }
+.aiwi-quote-marker:hover, .aiwi-quote-marker:focus-visible { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-layer-1)); outline:2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, transparent); outline-offset:1px; }
+::highlight(aiwi-saved-quotes) { background-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); color:inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent); text-underline-offset:2px; }
+
+/* Left sidebar footer shortcut */
+.aiwi-footer-btn { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 8px; border:0; border-radius:8px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; line-height:1; white-space:nowrap; cursor:pointer; }
+.aiwi-footer-btn:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); color:var(--dsw-alias-label-primary); }
+.aiwi-footer-btn:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:1px; }
+.aiwi-footer-btn svg { width:15px; height:15px; display:block; flex:none; }
+.aiwi-footer-btn.is-rail { width:36px; padding:0; justify-content:center; }
+
 @media (prefers-reduced-motion: reduce) {
   .aiwi-typing i, .aiwi-caret { animation: none; }
+  .aiwi-note-card { transition: none; }
 }
 `
 
@@ -467,6 +569,240 @@ window.__ModuleLoader__.load({
       return messages
     }
 
+    /* ------------------------------------------------------------ Notes store */
+
+    let notesState = {
+      loaded: false,
+      loading: false,
+      configured: false,
+      exists: false,
+      file: '',
+      entries: [],
+      total: 0,
+      anchorCount: 0,
+      error: '',
+      stamp: 0,
+    }
+    const notesListeners = new Set()
+    let notesPromise = null
+
+    function publishNotes(patch) {
+      notesState = { ...notesState, ...patch, stamp: notesState.stamp + 1 }
+      for (const listener of [...notesListeners]) {
+        try { listener() } catch { /* ignore listener errors */ }
+      }
+    }
+
+    async function loadNotes(force) {
+      if (notesPromise) {
+        if (!force) return notesPromise
+        try { await notesPromise } catch { /* the new load below retries */ }
+      }
+      if (!force && notesState.loaded) return notesState
+      publishNotes({ loading: true })
+      notesPromise = (async () => {
+        try {
+          const response = await fetch('/ai-word-intro/notes', { headers: { accept: 'application/json' }, cache: 'no-store' })
+          let data = null
+          try { data = await response.json() } catch { data = null }
+          if (!response.ok || !data || data.ok !== true) {
+            throw new Error((data && data.message) || ('HTTP ' + response.status))
+          }
+          publishNotes({
+            loaded: true,
+            loading: false,
+            configured: data.configured === true,
+            exists: data.exists === true,
+            file: data.file || '',
+            entries: Array.isArray(data.entries) ? data.entries : [],
+            total: Number(data.total) || 0,
+            anchorCount: Number(data.anchorCount) || 0,
+            error: '',
+          })
+        } catch (error) {
+          publishNotes({ loaded: true, loading: false, error: (error && error.message) || String(error) })
+        } finally {
+          notesPromise = null
+        }
+      })()
+      return notesPromise
+    }
+
+    function useNotesSnapshot() {
+      const [snapshot, setSnapshot] = useState(notesState)
+      useEffect(() => {
+        const sync = () => setSnapshot(notesState)
+        notesListeners.add(sync)
+        sync()
+        return () => { notesListeners.delete(sync) }
+      }, [])
+      return snapshot
+    }
+
+    function openNotesTab(ctx, params) {
+      try {
+        const payload = params && typeof params === 'object' ? params : {}
+        ctx.sidebarRight.openTab(NOTES_KIND, { params: { ...payload, ts: Date.now() } })
+        return true
+      } catch (error) {
+        console.error('[ai-word-intro] open notes failed', error)
+        return false
+      }
+    }
+
+    /* ------------------------------------------- Original-quote anchoring DOM */
+
+    const SKIP_TEXT_SELECTOR = 'button, [role="button"], [data-text-interaction-exclude], [aria-hidden="true"], script, style, noscript, .aiwi-marker-layer, .aiwi-quote-marker'
+
+    function buildTextIndex(root) {
+      const chars = []
+      const map = []
+      const boundaries = new Map()
+      const walker = document.createTreeWalker(root, 4)
+      let node
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement
+        if (!parent) continue
+        if (parent.closest(SKIP_TEXT_SELECTOR)) continue
+        try {
+          const style = window.getComputedStyle(parent)
+          if (style.display === 'none' || style.visibility === 'hidden') continue
+        } catch { /* ignore style lookup errors */ }
+        const raw = node.nodeValue || ''
+        const bounds = new Array(raw.length + 1)
+        for (let i = 0; i < raw.length; i++) {
+          bounds[i] = chars.length
+          const ch = raw.charAt(i)
+          if (/\s/.test(ch)) {
+            if (chars.length === 0 || chars[chars.length - 1] === ' ') continue
+            chars.push(' ')
+            map.push({ node, offset: i })
+          } else {
+            chars.push(ch)
+            map.push({ node, offset: i })
+          }
+        }
+        bounds[raw.length] = chars.length
+        boundaries.set(node, bounds)
+      }
+      if (chars.length > 0 && chars[chars.length - 1] === ' ') {
+        chars.pop()
+        map.pop()
+      }
+      return { text: chars.join(''), map, boundaries }
+    }
+
+    function captureSelectionAnchor(word, sessionIdHint) {
+      try {
+        const selection = window.getSelection()
+        if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null
+        const range = selection.getRangeAt(0)
+        if (range.collapsed) return null
+        let startEl = range.commonAncestorContainer
+        if (startEl.nodeType === 3) startEl = startEl.parentElement
+        if (!startEl || typeof startEl.closest !== 'function') return null
+        const host = startEl.closest('[data-chat-node-key]')
+        if (!host) return null
+        const nodeKey = host.getAttribute('data-chat-node-key') || ''
+        if (!nodeKey) return null
+        const contentRoot = host.closest('[data-conversation-content]')
+        const sessionId = sessionIdHint
+          || (contentRoot && contentRoot.getAttribute('data-conversation-session'))
+          || ''
+        const quote = normalizeSelection(word)
+        if (!quote) return null
+        const index = buildTextIndex(host)
+        const starts = []
+        let from = 0
+        for (;;) {
+          const found = index.text.indexOf(quote, from)
+          if (found < 0) break
+          starts.push(found)
+          from = found + Math.max(1, quote.length)
+        }
+        if (starts.length === 0) return null
+        const startBoundary = range.startContainer.nodeType === 3
+          ? index.boundaries.get(range.startContainer)?.[range.startOffset]
+          : undefined
+        let target = starts[0]
+        if (typeof startBoundary === 'number') {
+          let bestDistance = Infinity
+          for (const pos of starts) {
+            const distance = Math.abs(pos - startBoundary)
+            if (distance < bestDistance) { bestDistance = distance; target = pos }
+          }
+        }
+        return {
+          sessionId,
+          nodeKey,
+          quote,
+          prefix: index.text.slice(Math.max(0, target - 32), target).trim(),
+          suffix: index.text.slice(target + quote.length, target + quote.length + 32).trim(),
+          offset: target,
+        }
+      } catch {
+        return null
+      }
+    }
+
+    function locateAnchorRange(index, anchor) {
+      const quote = normalizeSelection(anchor && anchor.quote)
+      if (!quote) return null
+      const candidates = []
+      let from = 0
+      for (;;) {
+        const found = index.text.indexOf(quote, from)
+        if (found < 0) break
+        candidates.push(found)
+        from = found + Math.max(1, quote.length)
+      }
+      if (candidates.length === 0) return null
+      const beforeScore = (pos, prefix) => {
+        if (!prefix) return 0
+        const slice = index.text.slice(Math.max(0, pos - prefix.length), pos)
+        for (let k = Math.min(slice.length, prefix.length); k > 0; k--) {
+          if (slice.endsWith(prefix.slice(-k))) return k
+        }
+        return 0
+      }
+      const afterScore = (pos, suffix) => {
+        if (!suffix) return 0
+        const slice = index.text.slice(pos + quote.length, pos + quote.length + suffix.length)
+        for (let k = Math.min(slice.length, suffix.length); k > 0; k--) {
+          if (slice.startsWith(suffix.slice(0, k))) return k
+        }
+        return 0
+      }
+      let best = candidates[0]
+      let bestScore = -Infinity
+      for (const pos of candidates) {
+        let score = beforeScore(pos, anchor.prefix || '') + afterScore(pos, anchor.suffix || '')
+        if (typeof anchor.offset === 'number') score -= Math.min(5, Math.abs(pos - anchor.offset) / 64)
+        if (score > bestScore) { bestScore = score; best = pos }
+      }
+      const first = index.map[best]
+      const last = index.map[best + quote.length - 1]
+      if (!first || !last) return null
+      try {
+        const range = document.createRange()
+        range.setStart(first.node, first.offset)
+        range.setEnd(last.node, last.offset + 1)
+        return { range, pos: best }
+      } catch {
+        return null
+      }
+    }
+
+    function notesTickText(t, key, vars) {
+      let text = t(key)
+      if (vars) {
+        for (const name of Object.keys(vars)) {
+          text = text.replace('{' + name + '}', String(vars[name]))
+        }
+      }
+      return text
+    }
+
     /* ------------------------------------------------------- Selection action */
 
     function makeSelectionAction(ctx) {
@@ -480,6 +816,7 @@ window.__ModuleLoader__.load({
           if (!normalized) return
           const tooLong = normalized.length > MAX_SELECTION
           const context = tooLong ? '' : readSelectionContext(normalized)
+          const anchor = tooLong ? '' : captureSelectionAnchor(normalized, props.sessionId || '')
           try {
             ctx.sidebarRight.openContent(KIND, {
               requestId: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
@@ -488,6 +825,7 @@ window.__ModuleLoader__.load({
               overlong: tooLong,
               context,
               mode: mode === 'ask' ? 'ask' : 'explain',
+              anchor,
             }, { key: 'ai-word-intro', destination: 'sidebar' })
             props.dismiss()
           } catch (error) {
@@ -1097,7 +1435,11 @@ window.__ModuleLoader__.load({
             const response = await fetch('/ai-word-intro/write', {
               method: 'POST',
               headers: { 'content-type': 'application/json', accept: 'application/json' },
-              body: JSON.stringify({ word, answer: message.text }),
+              body: JSON.stringify({
+                word,
+                answer: message.text,
+                anchor: params.anchor && typeof params.anchor === 'object' ? params.anchor : null,
+              }),
             })
             let data = null
             try { data = await response.json() } catch { data = null }
@@ -1107,6 +1449,7 @@ window.__ModuleLoader__.load({
               writePath: data.path || '',
               writeError: '',
             })
+            void loadNotes(true)
           } catch (error) {
             updateMessage(message.id, { writeState: 'error', writeError: (error && error.message) || t('writeFailed') })
           }
@@ -1117,6 +1460,7 @@ window.__ModuleLoader__.load({
           setStateError('')
           setStateStamp((value) => value + 1)
           setSettingsOpen(false)
+          void loadNotes(true)
           // Saving an output path, clearing a key, or changing settings while a
           // conversation already exists must not wipe that conversation. Only
           // start the first explanation when there is no answer yet.
@@ -1283,6 +1627,10 @@ window.__ModuleLoader__.load({
                 modelLabel ? h('span', { className: 'aiwi-brand-model' }, modelLabel) : null),
               h('div', { className: 'aiwi-header-actions' },
                 h('button', {
+                  type: 'button', className: 'aiwi-button', title: t('notesButtonTitle'),
+                  onClick: () => { openNotesTab(ctx, {}) },
+                }, t('notesButton')),
+                h('button', {
                   type: 'button', className: 'aiwi-button', 'aria-label': t('copy'), title: t('copyTitle'),
                   disabled: !latestAnswer, onClick: copyFromPanel,
                 }, t('copy')),
@@ -1295,9 +1643,319 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /* ------------------------------------------------------ Notes overview UI */
+
+    function NoteBookIcon(props) {
+      const size = props && props.size ? props.size : 16
+      return h('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', 'aria-hidden': 'true', focusable: 'false' },
+        h('path', { d: 'M7 3.75h7.5L18.5 8v12.25H7z', stroke: 'currentColor', strokeWidth: 1.6, strokeLinejoin: 'round' }),
+        h('path', { d: 'M14.5 3.75V8h4M9.5 12h6M9.5 15.5h4', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }))
+    }
+
+    function makeNotesPanel(ctx) {
+      return function AiWordIntroNotesPanel(props) {
+        const t = props.t || ((key) => key)
+        const info = typeof props.useTabInfo === 'function' ? props.useTabInfo() : null
+        const nav = info && info.tab ? info.tab.navigation : null
+        const params = (nav && nav.params) || {}
+        const revision = nav ? nav.revision : 0
+        const notes = useNotesSnapshot()
+        const [query, setQuery] = useState('')
+        const [focusId, setFocusId] = useState('')
+        const rootRef = useRef(null)
+
+        useEffect(() => {
+          void loadNotes(true)
+        }, [revision])
+
+        useEffect(() => {
+          const nextFocus = typeof params.focusId === 'string' ? params.focusId : ''
+          setFocusId(nextFocus)
+          if (nextFocus) setQuery('')
+        }, [revision])
+
+        useEffect(() => {
+          if (!focusId || !notes.loaded) return
+          const root = rootRef.current
+          if (!root) return
+          let target = null
+          try {
+            const escape = window.CSS && typeof window.CSS.escape === 'function'
+              ? window.CSS.escape(focusId)
+              : String(focusId).replace(/["\\]/g, '\\$&')
+            target = root.querySelector('[data-aiwi-entry-id="' + escape + '"]')
+          } catch { target = null }
+          if (target && typeof target.scrollIntoView === 'function') {
+            try { target.scrollIntoView({ block: 'center' }) } catch { /* ignore */ }
+          }
+        }, [focusId, notes.loaded, notes.stamp, query])
+
+        const entries = Array.isArray(notes.entries) ? notes.entries : []
+        const anchored = entries.filter((entry) => Array.isArray(entry.anchors) && entry.anchors.length > 0).length
+        const normalizedQuery = query.trim().toLowerCase()
+        const filtered = normalizedQuery
+          ? entries.filter((entry) => String(entry.word || '').toLowerCase().includes(normalizedQuery)
+              || String(entry.answer || '').toLowerCase().includes(normalizedQuery))
+          : entries
+        const focusMissing = Boolean(focusId) && notes.loaded && notes.exists && !notes.loading
+          && !entries.some((entry) => entry.id === focusId)
+
+        let content
+        if (!notes.loaded && notes.loading) {
+          content = h('div', { className: 'aiwi-notes-state' },
+            h('div', { className: 'aiwi-notes-state-title' }, t('notesLoading')))
+        } else if (notes.error) {
+          content = h('div', { className: 'aiwi-notes-state' },
+            h('div', { className: 'aiwi-notes-state-title' }, t('notesErrorTitle')),
+            h('p', { className: 'aiwi-notes-state-hint aiwi-error', role: 'alert' }, notes.error),
+            h('button', { type: 'button', className: 'aiwi-button is-primary', onClick: () => { void loadNotes(true) } }, t('notesRefresh')))
+        } else if (!notes.configured) {
+          content = h('div', { className: 'aiwi-notes-state' },
+            h('div', { className: 'aiwi-notes-state-title' }, t('notesNoFileTitle')),
+            h('p', { className: 'aiwi-notes-state-hint' }, t('notesNoFileHint')))
+        } else if (!notes.exists || entries.length === 0) {
+          content = h('div', { className: 'aiwi-notes-state' },
+            h(NoteBookIcon, { size: 26 }),
+            h('div', { className: 'aiwi-notes-state-title' }, t('notesEmpty')),
+            h('p', { className: 'aiwi-notes-state-hint' }, t('notesEmptyHint')))
+        } else if (filtered.length === 0) {
+          content = h('div', { className: 'aiwi-notes-state' },
+            h('div', { className: 'aiwi-notes-state-title' }, t('notesNoMatch')))
+        } else {
+          content = h('div', { className: 'aiwi-notes-list' },
+            focusMissing ? h('div', { className: 'aiwi-notes-missing-focus', role: 'status' }, t('notesFocusMissing')) : null,
+            filtered.map((entry) => {
+              const anchors = Array.isArray(entry.anchors) ? entry.anchors : []
+              const answer = typeof entry.answer === 'string' ? entry.answer : ''
+              return h('article', {
+                key: entry.id,
+                className: 'aiwi-note-card' + (entry.id === focusId ? ' is-focused' : ''),
+                'data-aiwi-entry-id': entry.id,
+              },
+                h('div', { className: 'aiwi-note-head' },
+                  h('h4', { className: 'aiwi-note-word' }, entry.word || ''),
+                  h('div', { className: 'aiwi-note-tags' },
+                    anchors.length > 0
+                      ? h('span', { className: 'aiwi-note-tag is-anchored' }, t('notesAnchored').replace('{count}', String(anchors.length)))
+                      : h('span', { className: 'aiwi-note-tag' }, t('notesUnanchored')))),
+                h('div', { className: 'aiwi-note-answer' },
+                  answer
+                    ? h('div', { className: 'aiwi-answer' }, renderMarkdown(answer))
+                    : h('div', { className: 'aiwi-note-empty-answer' }, t('notesEmptyAnswer'))))
+            }))
+        }
+
+        return h(React.Fragment, null,
+          h('style', null, CSS),
+          h('div', { className: 'aiwi-panel aiwi-notes', ref: rootRef },
+            h('div', { className: 'aiwi-header' },
+              h('div', { className: 'aiwi-notes-title-wrap' },
+                h(NoteBookIcon, { size: 18 }),
+                h('span', { className: 'aiwi-brand', style: { flex: '0 0 auto' } }, t('notesTitle'))),
+              h('div', { className: 'aiwi-header-actions' },
+                h('button', {
+                  type: 'button', className: 'aiwi-button',
+                  disabled: notes.loading,
+                  onClick: () => { void loadNotes(true) },
+                }, notes.loading ? t('thinking') : t('notesRefresh')))),
+            h('div', { className: 'aiwi-notes-toolbar' },
+              h('div', { className: 'aiwi-notes-count', title: notes.file || '' },
+                t('notesCount').replace('{total}', String(notes.total || entries.length)).replace('{anchored}', String(anchored))),
+              notes.exists && entries.length > 0
+                ? h('input', {
+                    className: 'aiwi-input aiwi-notes-search', type: 'search', value: query,
+                    placeholder: t('notesSearch'), 'aria-label': t('notesSearch'),
+                    onChange: (event) => setQuery(event.target.value),
+                  })
+                : null,
+              h('p', { className: 'aiwi-notes-hint' }, t('notesHint'))),
+            content))
+      }
+    }
+
+    /* -------------------------------------------------- Inline quote markers */
+
+    function makeNoteMarkers(ctx) {
+      return function AiWordIntroNoteMarkers(props) {
+        const t = props.t || ((key) => key)
+        const sessionId = props.sessionId || ''
+        const notes = useNotesSnapshot()
+        const hostRef = useRef(null)
+
+        useEffect(() => {
+          void loadNotes(false)
+        }, [])
+
+        useEffect(() => {
+          const host = hostRef.current
+          if (!host) return undefined
+          const view = host.ownerDocument.defaultView || window
+          const contentRoot = host.closest('[data-conversation-content]')
+            || host.closest('[data-conversation-scroll]')
+            || host.ownerDocument
+          const layer = host.ownerDocument.createElement('div')
+          layer.className = 'aiwi-marker-layer'
+          host.ownerDocument.body.appendChild(layer)
+          let frame = 0
+          let highlightApplied = false
+          const clearHighlight = () => {
+            if (!highlightApplied) return
+            try { if (view.CSS && view.CSS.highlights) view.CSS.highlights.delete(HIGHLIGHT_NAME) } catch { /* ignore */ }
+            highlightApplied = false
+          }
+          const render = () => {
+            frame = 0
+            while (layer.firstChild) layer.removeChild(layer.firstChild)
+            clearHighlight()
+            if (!sessionId || !Array.isArray(notes.entries) || notes.entries.length === 0) return
+            const groups = new Map()
+            for (const entry of notes.entries) {
+              if (!entry || !Array.isArray(entry.anchors)) continue
+              for (const anchor of entry.anchors) {
+                if (!anchor || anchor.sessionId !== sessionId || !anchor.nodeKey) continue
+                let hosts = []
+                try {
+                  if (typeof contentRoot.querySelectorAll === 'function') {
+                    const escape = view.CSS && typeof view.CSS.escape === 'function'
+                      ? view.CSS.escape(anchor.nodeKey)
+                      : String(anchor.nodeKey).replace(/["\\]/g, '\\$&')
+                    hosts = Array.from(contentRoot.querySelectorAll('[data-chat-node-key="' + escape + '"]'))
+                  }
+                } catch { hosts = [] }
+                for (const hostEl of hosts) {
+                  if (!groups.has(hostEl)) groups.set(hostEl, [])
+                  groups.get(hostEl).push({ entryId: entry.id, word: entry.word || anchor.quote || '', anchor })
+                }
+              }
+            }
+            const highlightRanges = []
+            for (const [hostEl, items] of groups) {
+              let index
+              try { index = buildTextIndex(hostEl) } catch { continue }
+              const located = []
+              for (const item of items) {
+                let found = null
+                try { found = locateAnchorRange(index, item.anchor) } catch { found = null }
+                if (!found) continue
+                located.push({ ...item, ...found })
+                highlightRanges.push(found.range)
+              }
+              const byPos = new Map()
+              for (const item of located) {
+                if (!byPos.has(item.pos)) byPos.set(item.pos, [])
+                byPos.get(item.pos).push(item)
+              }
+              for (const [pos, group] of byPos) {
+                let rects = []
+                try {
+                  rects = Array.from(group[0].range.getClientRects()).filter((rect) =>
+                    rect && rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < view.innerHeight
+                    && rect.right > 0 && rect.left < view.innerWidth)
+                } catch { rects = [] }
+                if (rects.length === 0) continue
+                const rect = rects[rects.length - 1]
+                const btn = host.ownerDocument.createElement('button')
+                btn.type = 'button'
+                btn.className = 'aiwi-quote-marker'
+                btn.dataset.aiwiMarker = '1'
+                const count = group.length
+                btn.textContent = count > 1 ? t('markerLabel') + ' ' + count : t('markerLabel')
+                btn.title = count > 1
+                  ? notesTickText(t, 'markerCountTitle', { count })
+                  : notesTickText(t, 'markerTitle', { word: group[0].word })
+                btn.setAttribute('aria-label', btn.title)
+                let left = Math.round(rect.right + 3)
+                let top = Math.round(rect.top - 15)
+                if (left + 54 > view.innerWidth - 4) left = Math.max(4, Math.round(view.innerWidth - 58))
+                if (top < 4) top = Math.round(Math.min(view.innerHeight - 22, rect.bottom + 1))
+                btn.style.position = 'fixed'
+                btn.style.left = left + 'px'
+                btn.style.top = top + 'px'
+                const entryIds = group.map((item) => item.entryId)
+                btn.addEventListener('click', (event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  openNotesTab(ctx, { focusId: entryIds[0] })
+                })
+                layer.appendChild(btn)
+              }
+            }
+            try {
+              const HighlightCtor = typeof view.Highlight === 'function' ? view.Highlight : (typeof Highlight === 'function' ? Highlight : null)
+              if (HighlightCtor && view.CSS && view.CSS.highlights && highlightRanges.length > 0) {
+                const highlight = new HighlightCtor(...highlightRanges)
+                view.CSS.highlights.set(HIGHLIGHT_NAME, highlight)
+                highlightApplied = true
+              }
+            } catch { highlightApplied = false }
+          }
+          const schedule = () => {
+            if (frame) return
+            frame = view.requestAnimationFrame(render)
+          }
+          render()
+          try { contentRoot.addEventListener('scroll', schedule, true) } catch { /* ignore */ }
+          view.addEventListener('resize', schedule)
+          let resizeObserver = null
+          if (typeof view.ResizeObserver === 'function' && contentRoot.querySelector) {
+            resizeObserver = new view.ResizeObserver(schedule)
+            try { resizeObserver.observe(contentRoot) } catch { /* ignore */ }
+            const flow = contentRoot.querySelector('[data-chat-flow]')
+            if (flow) { try { resizeObserver.observe(flow) } catch { /* ignore */ } }
+          }
+          const mutationObserver = new view.MutationObserver((records) => {
+            for (const record of records) {
+              let target = record.target
+              if (target && layer.contains(target)) continue
+              schedule()
+              return
+            }
+          })
+          try { mutationObserver.observe(contentRoot, { childList: true, subtree: true, characterData: true }) } catch { /* ignore */ }
+          return () => {
+            if (frame) { try { view.cancelAnimationFrame(frame) } catch { /* ignore */ } }
+            try { contentRoot.removeEventListener('scroll', schedule, true) } catch { /* ignore */ }
+            view.removeEventListener('resize', schedule)
+            if (resizeObserver) { try { resizeObserver.disconnect() } catch { /* ignore */ } }
+            try { mutationObserver.disconnect() } catch { /* ignore */ }
+            clearHighlight()
+            try { layer.remove() } catch { /* ignore */ }
+          }
+        }, [sessionId, notes.entries, notes.loaded, t])
+
+        return h(React.Fragment, null,
+          h('style', null, CSS),
+          h('span', { ref: hostRef, style: { display: 'none' }, 'data-aiwi-marker-layer-host': '1' }))
+      }
+    }
+
+    /* -------------------------------------------------- Sidebar footer action */
+
+    function makeNotesFooterAction(ctx) {
+      return function AiWordIntroNotesFooterAction(props) {
+        const t = props.t || ((key) => key)
+        const wide = props.wide !== false
+        return h(React.Fragment, null,
+          h('style', null, CSS),
+          h('button', {
+            type: 'button',
+            className: 'aiwi-footer-btn' + (wide ? '' : ' is-rail'),
+            title: t('notesFooter'),
+            'aria-label': t('notesFooter'),
+            onClick: () => {
+              if (!openNotesTab(ctx, {})) console.error('[ai-word-intro] notes overview could not open in the current layout')
+            },
+          }, h(NoteBookIcon, { size: 15 }), wide ? h('span', null, t('notesFooter')) : null))
+      }
+    }
+
     return {
       inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
-      __test: { isConfirmQuestion, extractBlockText, collectRecentMainTurns, DEFAULT_CONFIRM_TURNS, MAX_CONFIRM_TURNS },
+      __test: {
+        isConfirmQuestion, extractBlockText, collectRecentMainTurns, DEFAULT_CONFIRM_TURNS, MAX_CONFIRM_TURNS,
+        buildTextIndex, captureSelectionAnchor, locateAnchorRange, notesTickText,
+        NOTES_KIND, NOTES_TAB_ID,
+      },
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, 'zh', ZH), 'ai-word-intro: zh copy')
         ctx.effect(() => ctx.locale.register(NS, 'en', EN), 'ai-word-intro: en copy')
@@ -1308,6 +1966,17 @@ window.__ModuleLoader__.load({
           kind: KIND,
           title: () => bundle('brand'),
         }), 'ai-word-intro: rightbar tab type')
+        ctx.effect(() => ctx.sidebarRightTabs.register({
+          id: NOTES_TAB_ID,
+          kind: NOTES_KIND,
+          title: () => bundle('notesTitle'),
+          guide: [{
+            id: 'aiwi-notes-overview',
+            order: 40,
+            title: () => bundle('notesGuideTitle'),
+            description: () => bundle('notesGuideDesc'),
+          }],
+        }), 'ai-word-intro: notes tab type')
 
         ctx.slots.inject('conversation.chat.selection-actions', () => ctx.slots.register({
           name: 'conversation.chat.selection-actions',
@@ -1322,6 +1991,28 @@ window.__ModuleLoader__.load({
           key: TAB_ID,
           locale: NS,
         }, makePanel(ctx)))
+
+        ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+          name: 'sidebar.right.pane.tab',
+          key: NOTES_TAB_ID,
+          locale: NS,
+        }, makeNotesPanel(ctx)))
+
+        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+          name: 'conversation.composer.dock',
+          id: 'ai-word-intro-markers',
+          order: 50,
+          locale: NS,
+          label: () => bundle('markerLabel'),
+        }, makeNoteMarkers(ctx)))
+
+        ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+          name: 'sidebar.footer.action',
+          id: 'ai-word-intro-notes',
+          order: 30,
+          locale: NS,
+          label: () => bundle('notesFooter'),
+        }, makeNotesFooterAction(ctx)))
       },
     }
   },

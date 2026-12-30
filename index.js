@@ -7,6 +7,7 @@
  */
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { createHash } from 'node:crypto'
 
 export const inject = ['webServer']
 
@@ -404,9 +405,163 @@ function formatMarkdownEntry(word, answer) {
   return `# ${normalizeMarkdownWord(word)}\n\n${String(answer).trim()}\n\n`
 }
 
+function entryIdFor(word, answer, variant = 0) {
+  const digest = createHash('sha1')
+    .update(normalizeMarkdownWord(word) + '\u0000' + String(answer || '').trim())
+    .digest('hex')
+    .slice(0, 16)
+  return variant > 0 ? digest + '-' + variant : digest
+}
+
+/**
+ * Split the fixed `# word` / answer format into entries. A line starting with
+ * `# ` outside a fenced code block starts a new entry; all other lines belong to
+ * the current answer.
+ */
+function parseMarkdownEntries(text) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n')
+  const rawEntries = []
+  let current = null
+  let fence = null
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line)
+    if (fenceMatch) {
+      const marker = fenceMatch[1].charAt(0)
+      if (fence === null) fence = { marker, length: fenceMatch[1].length }
+      else if (fence.marker === marker && fenceMatch[1].length >= fence.length) fence = null
+    }
+    if (fence === null) {
+      const heading = /^#\s+(.+?)\s*$/.exec(line)
+      if (heading) {
+        if (current) rawEntries.push(current)
+        current = { word: heading[1].trim(), lines: [], line: index + 1 }
+        continue
+      }
+    }
+    if (current) current.lines.push(line)
+  }
+  if (current) rawEntries.push(current)
+  const counts = new Map()
+  return rawEntries.map((raw, index) => {
+    const answer = raw.lines.join('\n').replace(/^\n+|\n+$/g, '').trim()
+    const base = entryIdFor(raw.word, answer)
+    const variant = counts.get(base) || 0
+    counts.set(base, variant + 1)
+    return {
+      id: variant === 0 ? base : base + '-' + variant,
+      word: raw.word,
+      answer,
+      line: raw.line,
+      index,
+    }
+  })
+}
+
+function sidecarPath(file) {
+  const dir = path.dirname(file)
+  const base = path.basename(file).replace(/\.(md|markdown)$/i, '')
+  return path.join(dir, '.' + base.replace(/^\.+/, '') + '.ai-word-intro.json')
+}
+
+function sanitizeAnchor(raw, word) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const nodeKey = typeof raw.nodeKey === 'string' ? raw.nodeKey.trim().slice(0, 300) : ''
+  if (!nodeKey) return null
+  const quote = normalizeMarkdownWord(raw.quote !== undefined ? raw.quote : word).slice(0, 200)
+  if (!quote) return null
+  const sessionId = typeof raw.sessionId === 'string' ? raw.sessionId.trim().slice(0, 200) : ''
+  const prefix = typeof raw.prefix === 'string' ? raw.prefix.replace(/\s+/g, ' ').trim().slice(-40) : ''
+  const suffix = typeof raw.suffix === 'string' ? raw.suffix.replace(/\s+/g, ' ').trim().slice(0, 40) : ''
+  const rawOffset = Number(raw.offset)
+  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.trunc(rawOffset) : null
+  return { sessionId, nodeKey, quote, prefix, suffix, offset }
+}
+
+function anchorKey(anchor) {
+  return [anchor.sessionId, anchor.nodeKey, anchor.quote, anchor.prefix, anchor.suffix].join('\u0001')
+}
+
+async function readSidecar(file) {
+  try {
+    const raw = await fs.readFile(sidecarPath(file), 'utf8')
+    const data = JSON.parse(raw)
+    if (data && data.version === 1 && Array.isArray(data.anchors)) {
+      return { version: 1, anchors: data.anchors }
+    }
+  } catch { /* missing or corrupt sidecar is treated as no anchors */ }
+  return { version: 1, anchors: [] }
+}
+
+async function writeSidecar(file, data) {
+  const target = sidecarPath(file)
+  const temporary = target + '.tmp-' + process.pid + '-' + Date.now()
+  await fs.writeFile(temporary, JSON.stringify(data, null, 2) + '\n', 'utf8')
+  try {
+    await fs.rename(temporary, target)
+  } catch (error) {
+    try { await fs.unlink(temporary) } catch { /* ignore */ }
+    throw error
+  }
+}
+
+async function recordAnchor(file, entryId, anchor, word) {
+  if (!anchor) return false
+  const clean = sanitizeAnchor(anchor, word)
+  if (!clean) return false
+  const data = await readSidecar(file)
+  const key = anchorKey(clean)
+  const existing = data.anchors.find((item) => item && item.entryId === entryId && anchorKey(item) === key)
+  if (existing) return true
+  data.anchors.push({ entryId, ...clean, createdAt: Date.now() })
+  if (data.anchors.length > 2000) data.anchors = data.anchors.slice(-2000)
+  await writeSidecar(file, data)
+  return true
+}
+
+async function readNotes(file) {
+  let content
+  let stat
+  try {
+    stat = await fs.stat(file)
+    if (stat.isDirectory()) {
+      return { exists: false, error: 'output_is_directory', entries: [], total: 0, anchorCount: 0 }
+    }
+    content = await fs.readFile(file, 'utf8')
+  } catch (error) {
+    if (error && error.code === 'ENOENT') {
+      return { exists: false, entries: [], total: 0, anchorCount: 0 }
+    }
+    throw error
+  }
+  const entries = parseMarkdownEntries(content)
+  const sidecar = await readSidecar(file)
+  const byEntry = new Map()
+  for (const raw of sidecar.anchors) {
+    if (!raw || typeof raw.entryId !== 'string') continue
+    const clean = sanitizeAnchor(raw, '')
+    if (!clean) continue
+    const list = byEntry.get(raw.entryId) || []
+    list.push(clean)
+    byEntry.set(raw.entryId, list)
+  }
+  let anchorCount = 0
+  for (const entry of entries) {
+    entry.anchors = byEntry.get(entry.id) || []
+    anchorCount += entry.anchors.length
+  }
+  return {
+    exists: true,
+    entries,
+    total: entries.length,
+    anchorCount,
+    updatedAt: stat.mtimeMs,
+  }
+}
+
 let writeChain = Promise.resolve()
 
-function appendMarkdownEntry(file, word, answer) {
+function appendMarkdownEntry(file, word, answer, anchor) {
   const run = async () => {
     let existing = ''
     let exists = true
@@ -437,7 +592,13 @@ function appendMarkdownEntry(file, word, answer) {
       }
     }
     if (duplicate) {
-      return { status: 'exists', path: file }
+      const parsed = parseMarkdownEntries(normalized)
+      const existingEntry = parsed.find((entry) => entry.word === normalizeMarkdownWord(word) && entry.answer === String(answer || '').trim())
+      let anchorSaved = false
+      if (anchor && existingEntry) {
+        try { anchorSaved = await recordAnchor(file, existingEntry.id, anchor, word) } catch { anchorSaved = false }
+      }
+      return { status: 'exists', path: file, entryId: existingEntry ? existingEntry.id : null, anchorSaved }
     }
     const newline = existing.includes('\r\n') ? '\r\n' : '\n'
     const entry = entryLf.replace(/\n/g, newline)
@@ -464,7 +625,17 @@ function appendMarkdownEntry(file, word, answer) {
       try { await fs.unlink(temporary) } catch { /* ignore */ }
       throw new HttpError(400, 'output_unwritable', '写入文件失败：' + publicError(error.message))
     }
-    return { status: 'written', path: file }
+    let entryId = null
+    try {
+      const parsed = parseMarkdownEntries(next.replace(/\r\n/g, '\n'))
+      const written = parsed.find((entry) => entry.word === normalizeMarkdownWord(word) && entry.answer === String(answer || '').trim())
+      entryId = written ? written.id : null
+    } catch { entryId = null }
+    let anchorSaved = false
+    if (anchor && entryId) {
+      try { anchorSaved = await recordAnchor(file, entryId, anchor, word) } catch { anchorSaved = false }
+    }
+    return { status: 'written', path: file, entryId, anchorSaved }
   }
   const result = writeChain.then(run, run)
   writeChain = result.then(() => undefined, () => undefined)
@@ -776,8 +947,9 @@ export function apply(ctx, rawConfig) {
       sendJson(res, 400, { ok: false, error: 'invalid_output_file', message: '写入文件必须是绝对路径，请在设置中检查。' })
       return
     }
+    const anchor = sanitizeAnchor(body.anchor, word)
     try {
-      const result = await appendMarkdownEntry(file, word, answer)
+      const result = await appendMarkdownEntry(file, word, answer, anchor)
       sendJson(res, 200, { ok: true, ...result })
     } catch (error) {
       if (error instanceof HttpError) {
@@ -786,6 +958,35 @@ export function apply(ctx, rawConfig) {
         sendJson(res, 500, { ok: false, error: 'write_failed', message: '写入失败：' + publicError(error) })
       }
     }
+  }
+
+  async function handleNotes(req, res) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed', message: '仅支持 GET。' })
+      return
+    }
+    const file = current.outputFile
+    if (!file || !path.isAbsolute(file)) {
+      sendJson(res, 200, {
+        ok: true,
+        configured: false,
+        exists: false,
+        file: file || '',
+        entries: [],
+        total: 0,
+        anchorCount: 0,
+        sidecar: '',
+      })
+      return
+    }
+    const result = await readNotes(file)
+    sendJson(res, 200, {
+      ok: true,
+      configured: true,
+      file,
+      sidecar: sidecarPath(file),
+      ...result,
+    })
   }
 
   function route(name, handler) {
@@ -813,6 +1014,7 @@ export function apply(ctx, rawConfig) {
   route('/test', handleTest)
   route('/explain', handleExplain)
   route('/write', handleWrite)
+  route('/notes', handleNotes)
 }
 
 export const __test = {
@@ -827,6 +1029,14 @@ export const __test = {
   isConfirmQuestion,
   normalizeConfirmTurns,
   formatMarkdownEntry,
+  entryIdFor,
+  parseMarkdownEntries,
+  sidecarPath,
+  sanitizeAnchor,
+  anchorKey,
+  readSidecar,
+  readNotes,
+  recordAnchor,
   extractContent,
   upstreamMessage,
   appendMarkdownEntry,
