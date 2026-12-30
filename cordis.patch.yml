@@ -7,3 +7,4 @@
         model: 'deepseek-chat'
         contextEnabled: false
         outputFile: ''
+        confirmTurns: 7

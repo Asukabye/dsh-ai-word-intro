@@ -11,11 +11,15 @@ window.__ModuleLoader__.load({
     const TAB_ID = '@local/dsh-ai-word-intro'
     const MAX_SELECTION = 80
     const MAX_CONTEXT = 260
+    const DEFAULT_CONFIRM_TURNS = 7
+    const MAX_CONFIRM_TURNS = 20
+    const EMPTY_CHAT_ORDER = []
+    const NOOP_CHAT_HOOK = () => undefined
 
     const ZH = {
       brand: 'AI 介绍',
       action: 'AI 介绍',
-      actionTitle: '用独立的 AI 接口介绍选中的词',
+      actionTitle: '左键：让 AI 介绍选中的内容；右键：等待输入你的问题',
       settings: '设置',
       back: '返回',
       copy: '复制',
@@ -76,12 +80,20 @@ window.__ModuleLoader__.load({
       alreadyInNote: '已在笔记中',
       writeRetry: '重试写入',
       writeFailed: '写入失败',
+      awaitingTitle: '等待输入问题',
+      awaitingHint: '已选中“{word}”。在下方输入你的问题并发送。',
+      awaitingConfirmHint: '提示：以“确认：”开头时，会附带主对话最近 n 轮作为确认依据。',
+      askPlaceholder: '输入你的问题…',
+      confirmMeta: '已附带主对话最近 {used}/{requested} 轮作为确认上下文',
+      confirmTurns: '“确认：”附带的最近对话轮数 n',
+      confirmTurnsHint: '提问以“确认：”开头时，会把主对话最近 n 轮（1 轮 = 用户 1 条 + 助手回答）发送到上面的独立 API 作为确认依据。推荐 7；设为 0 则不带主对话上下文，范围 0–20。',
+      confirmTurnsInvalid: '轮数 n 必须是 0–20 的整数。',
     }
 
     const EN = {
       brand: 'AI intro',
       action: 'AI intro',
-      actionTitle: 'Explain the selected word with your own AI endpoint',
+      actionTitle: 'Left-click: explain the selection; right-click: wait for your question',
       settings: 'Settings',
       back: 'Back',
       copy: 'Copy',
@@ -142,6 +154,14 @@ window.__ModuleLoader__.load({
       alreadyInNote: 'Already in note',
       writeRetry: 'Retry write',
       writeFailed: 'Write failed',
+      awaitingTitle: 'Waiting for your question',
+      awaitingHint: 'Selected “{word}”. Type your question below and send it.',
+      awaitingConfirmHint: 'Tip: questions starting with “确认：” include the last n rounds of the main conversation as confirmation evidence.',
+      askPlaceholder: 'Type your question…',
+      confirmMeta: 'Confirmation context: last {used} of {requested} main-chat rounds attached',
+      confirmTurns: 'Recent rounds n for “确认：” prompts',
+      confirmTurnsHint: 'When a question starts with “确认：”, the last n rounds of the main conversation (1 user + 1 assistant reply counts as one round) are sent to the independent API as confirmation evidence. Recommended: 7; 0 disables main-chat context. Range 0–20.',
+      confirmTurnsInvalid: 'Rounds n must be an integer from 0 to 20.',
     }
 
     const CSS = `
@@ -165,7 +185,12 @@ window.__ModuleLoader__.load({
 .aiwi-sr-status { flex:0 0 auto; padding:4px 14px 0; color: var(--dsw-alias-label-secondary); font-size:11px; line-height:1.5; }
 .aiwi-chat { flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:16px; padding:16px 14px 18px; scrollbar-width:thin; }
 .aiwi-msg-user { display:flex; justify-content:flex-end; }
-.aiwi-msg-user-bubble { max-width:86%; padding:8px 12px; border-radius:14px 14px 3px 14px; background: var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.65; }
+.aiwi-msg-user-stack { display:flex; flex-direction:column; align-items:flex-end; gap:4px; max-width:86%; min-width:0; }
+.aiwi-msg-user-bubble { max-width:100%; padding:8px 12px; border-radius:14px 14px 3px 14px; background: var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.65; }
+.aiwi-confirm-meta { font-size:10.5px; line-height:1.5; color:var(--dsw-alias-label-secondary); text-align:right; overflow-wrap:anywhere; }
+.aiwi-awaiting { display:flex; flex-direction:column; gap:6px; padding:12px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background: var(--dsw-alias-bg-layer-1); }
+.aiwi-awaiting-title { font-size:13px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.aiwi-awaiting-hint { margin:0; font-size:12.5px; line-height:1.65; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .aiwi-msg-assistant { display:flex; flex-direction:column; gap:8px; min-width:0; }
 .aiwi-msg-brand-row { display:flex; align-items:center; gap:6px; color:var(--dsw-alias-label-secondary); font-size:11px; font-weight:500; user-select:none; }
 .aiwi-msg-brand-row svg { width:15px; height:15px; display:block; flex:none; color: var(--dsw-alias-brand-primary); }
@@ -216,6 +241,7 @@ window.__ModuleLoader__.load({
 .aiwi-select { padding-right:6px; }
 .aiwi-text-input:focus, .aiwi-select:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
 .aiwi-text-input::placeholder { color: var(--dsw-alias-label-secondary); opacity:.8; }
+.aiwi-number-input { width:110px; max-width:100%; }
 .aiwi-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .aiwi-switch-row { display:flex; gap:10px; align-items:flex-start; }
 .aiwi-checkbox { margin:2px 0 0; flex:0 0 auto; accent-color: var(--dsw-alias-brand-primary); }
@@ -379,12 +405,74 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /* -------------------------------------------- Main-conversation context */
+
+    function isConfirmQuestion(question) {
+      return /^确认\s*[：:]/.test(String(question || '').trim())
+    }
+
+    function extractBlockText(blocks) {
+      if (!Array.isArray(blocks)) return ''
+      const parts = []
+      for (const block of blocks) {
+        if (!block || typeof block !== 'object') continue
+        const isText = (block.type === 'text' || block.kind === 'text') && typeof block.text === 'string'
+        if (isText) parts.push(block.text)
+      }
+      return parts.join('\n').trim()
+    }
+
+    /**
+     * Read the most recent `turns` completed main-chat exchanges from the current
+     * DSH ChatSnapshot. One turn = its user message(s) plus its assistant text.
+     * Returns role/content pairs in chronological order for the Host prompt.
+     */
+    function collectRecentMainTurns(order, nodeStore, turns) {
+      const rawLimit = Number(turns)
+      const limit = Number.isFinite(rawLimit) ? Math.max(0, Math.min(MAX_CONFIRM_TURNS, Math.trunc(rawLimit))) : DEFAULT_CONFIRM_TURNS
+      if (limit === 0 || !Array.isArray(order) || !nodeStore || typeof nodeStore.get !== 'function') return []
+      const groups = []
+      let current = null
+      for (const key of order) {
+        let node = null
+        try { node = nodeStore.get(key) } catch { node = null }
+        if (!node || !node.data) continue
+        if (node.kind === 'user' || node.kind === 'steering') {
+          const text = extractBlockText(node.data.content)
+          if (!text) continue
+          const turnNo = node.location && node.location.turn && typeof node.location.turn.turn === 'number'
+            ? node.location.turn.turn : null
+          if (!current || turnNo === null || current.turnNo !== turnNo) {
+            current = { turnNo, user: [], assistant: [] }
+            groups.push(current)
+          }
+          current.user.push(text)
+        } else if (node.kind === 'assistant-step') {
+          const text = extractBlockText(node.data.blocks)
+          if (!text) continue
+          const turnNo = typeof node.data.turn === 'number' ? node.data.turn : null
+          if (!current || (turnNo !== null && current.turnNo !== turnNo)) {
+            current = { turnNo, user: [], assistant: [] }
+            groups.push(current)
+          }
+          current.assistant.push(text)
+        }
+      }
+      const recent = groups.filter((group) => group.user.length > 0).slice(-limit)
+      const messages = []
+      for (const group of recent) {
+        messages.push({ role: 'user', content: group.user.join('\n\n') })
+        if (group.assistant.length > 0) messages.push({ role: 'assistant', content: group.assistant.join('\n\n') })
+      }
+      return messages
+    }
+
     /* ------------------------------------------------------- Selection action */
 
     function makeSelectionAction(ctx) {
       return function AiWordIntroSelectionAction(props) {
         const t = props.t || ((key) => key)
-        function activate() {
+        function activate(mode) {
           let raw = null
           try { raw = props.readText() } catch { raw = null }
           if (raw === null) { props.dismiss(); return }
@@ -399,6 +487,7 @@ window.__ModuleLoader__.load({
               selectedLength: normalized.length,
               overlong: tooLong,
               context,
+              mode: mode === 'ask' ? 'ask' : 'explain',
             }, { key: 'ai-word-intro', destination: 'sidebar' })
             props.dismiss()
           } catch (error) {
@@ -414,7 +503,12 @@ window.__ModuleLoader__.load({
             'aria-label': t('actionTitle'),
             title: t('actionTitle'),
             onPointerDown: (event) => { event.preventDefault() },
-            onClick: activate,
+            onClick: () => activate('explain'),
+            onContextMenu: (event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              activate('ask')
+            },
           }, h(SparkleIcon, { size: 13 }), t('action')))
       }
     }
@@ -429,6 +523,7 @@ window.__ModuleLoader__.load({
       const [model, setModel] = useState(config.model || '')
       const [contextEnabled, setContextEnabled] = useState(config.contextEnabled === true)
       const [outputFile, setOutputFile] = useState(config.outputFile || '')
+      const [confirmTurns, setConfirmTurns] = useState(String(config.confirmTurns ?? DEFAULT_CONFIRM_TURNS))
       const [apiKey, setApiKey] = useState('')
       const [busyKind, setBusyKind] = useState(null)
       const [notice, setNotice] = useState(null)
@@ -449,6 +544,11 @@ window.__ModuleLoader__.load({
 
       async function save() {
         if (busyKind) return
+        const turnsNumber = Number(confirmTurns)
+        if (String(confirmTurns).trim() === '' || !Number.isInteger(turnsNumber) || turnsNumber < 0 || turnsNumber > MAX_CONFIRM_TURNS) {
+          setNotice({ kind: 'error', text: t('confirmTurnsInvalid') })
+          return
+        }
         setBusyKind('saving')
         setNotice(null)
         try {
@@ -458,6 +558,7 @@ window.__ModuleLoader__.load({
             model: model.trim(),
             contextEnabled,
             outputFile: outputFile.trim(),
+            confirmTurns: turnsNumber,
           }
           if (apiKey.trim()) payload.apiKey = apiKey.trim()
           const data = await postJson('/ai-word-intro/settings', payload)
@@ -563,6 +664,14 @@ window.__ModuleLoader__.load({
             h('span', { className: 'aiwi-help' }, t('contextHint')))),
 
         h('label', { className: 'aiwi-field' },
+          h('span', { className: 'aiwi-label' }, t('confirmTurns')),
+          h('input', {
+            className: 'aiwi-text-input aiwi-number-input', type: 'number', min: 0, max: MAX_CONFIRM_TURNS, step: 1,
+            value: confirmTurns, onChange: (event) => setConfirmTurns(event.target.value),
+          }),
+          h('p', { className: 'aiwi-help' }, t('confirmTurnsHint'))),
+
+        h('label', { className: 'aiwi-field' },
           h('span', { className: 'aiwi-label' }, t('outputFile')),
           h('input', {
             className: 'aiwi-text-input', type: 'text', value: outputFile, spellCheck: false, autoCapitalize: 'off',
@@ -592,11 +701,16 @@ window.__ModuleLoader__.load({
         const word = typeof params.word === 'string' ? params.word : ''
         const overlong = params.overlong === true
         const selectedLength = typeof params.selectedLength === 'number' ? params.selectedLength : word.length
+        const mode = params.mode === 'ask' ? 'ask' : 'explain'
+        const useChatHook = typeof props.useChat === 'function' ? props.useChat : NOOP_CHAT_HOOK
+        const chatOrder = useChatHook((snapshot) => snapshot.order) || EMPTY_CHAT_ORDER
+        const chatNodeStore = useChatHook((snapshot) => snapshot.nodes) || null
 
         const [messages, setMessages] = useState([])
         const [draft, setDraft] = useState('')
         const [busy, setBusy] = useState(false)
         const [canFollowup, setCanFollowup] = useState(false)
+        const [awaitingQuestion, setAwaitingQuestion] = useState(false)
         const [settingsOpen, setSettingsOpen] = useState(false)
         const [serverState, setServerState] = useState(null)
         const [stateError, setStateError] = useState('')
@@ -609,6 +723,7 @@ window.__ModuleLoader__.load({
         const historyRef = useRef([])
         const seqRef = useRef(0)
         const chatRef = useRef(null)
+        const inputRef = useRef(null)
         const copyTimerRef = useRef(null)
         const mountedRef = useRef(true)
 
@@ -622,6 +737,14 @@ window.__ModuleLoader__.load({
         }, [])
 
         useEffect(() => {
+          if (!awaitingQuestion || settingsOpen) return
+          const input = inputRef.current
+          if (input && typeof input.focus === 'function') {
+            try { input.focus() } catch { /* ignore */ }
+          }
+        }, [awaitingQuestion, settingsOpen, revision])
+
+        useEffect(() => {
           epochRef.current += 1
           const epoch = epochRef.current
           if (abortRef.current) { try { abortRef.current.abort() } catch { /* ignore */ } }
@@ -629,12 +752,17 @@ window.__ModuleLoader__.load({
           historyRef.current = []
           setBusy(false)
           setCanFollowup(false)
+          setAwaitingQuestion(false)
           setDraft('')
           setSettingsOpen(false)
           setCopyNote('')
           setMessages([])
           void refreshState(epoch)
-          if (word && !overlong) beginInitial(epoch, word, typeof params.context === 'string' ? params.context : '')
+          if (word && !overlong) {
+            const selectionContext = typeof params.context === 'string' ? params.context : ''
+            if (mode === 'ask') setAwaitingQuestion(true)
+            else beginInitial(epoch, word, selectionContext)
+          }
           return () => {
             if (abortRef.current) { try { abortRef.current.abort() } catch { /* ignore */ } }
           }
@@ -711,7 +839,7 @@ window.__ModuleLoader__.load({
                 try { event = JSON.parse(data) } catch { continue }
                 if (!event || typeof event !== 'object') continue
                 if (event.type === 'start') {
-                  if (turn.kind === 'initial' && typeof event.prompt === 'string') {
+                  if ((turn.kind === 'initial' || turn.kind === 'ask') && typeof event.prompt === 'string') {
                     historyRef.current = [{ role: 'user', content: event.prompt }]
                   }
                 } else if (event.type === 'delta') {
@@ -752,8 +880,9 @@ window.__ModuleLoader__.load({
               throw error
             }
             if (!mountedRef.current || epoch !== epochRef.current || abortRef.current !== controller) return
-            if (turn.kind === 'initial') {
-              const base = historyRef.current.length > 0 ? historyRef.current : [{ role: 'user', content: '请介绍这个词语：' + word }]
+            if (turn.kind === 'initial' || turn.kind === 'ask') {
+              const fallback = turn.kind === 'ask' ? (turn.question || '') : ('请介绍这个词语：' + word)
+              const base = historyRef.current.length > 0 ? historyRef.current : [{ role: 'user', content: fallback }]
               historyRef.current = [...base, { role: 'assistant', content: text }]
             } else {
               historyRef.current = [...historyBefore, { role: 'user', content: turn.question }, { role: 'assistant', content: text }]
@@ -765,8 +894,9 @@ window.__ModuleLoader__.load({
             if (abortRef.current !== controller) return
             if (controller.signal.aborted && stopRequestedRef.current) {
               if (text.trim()) {
-                if (turn.kind === 'initial') {
-                  const base = historyRef.current.length > 0 ? historyRef.current.filter((m) => m.role === 'user') : [{ role: 'user', content: '请介绍这个词语：' + word }]
+                if (turn.kind === 'initial' || turn.kind === 'ask') {
+                  const fallback = turn.kind === 'ask' ? (turn.question || '') : ('请介绍这个词语：' + word)
+                  const base = historyRef.current.length > 0 ? historyRef.current.filter((m) => m.role === 'user') : [{ role: 'user', content: fallback }]
                   historyRef.current = [...base, { role: 'assistant', content: text }]
                 } else {
                   historyRef.current = [...historyBefore, { role: 'user', content: turn.question }, { role: 'assistant', content: text }]
@@ -805,6 +935,21 @@ window.__ModuleLoader__.load({
           }
         }
 
+        function buildConfirmInfo(question) {
+          if (!isConfirmQuestion(question)) return null
+          const raw = serverState && serverState.config ? serverState.config.confirmTurns : DEFAULT_CONFIRM_TURNS
+          const requestedNumber = Number(raw)
+          const requested = Number.isFinite(requestedNumber)
+            ? Math.max(0, Math.min(MAX_CONFIRM_TURNS, Math.trunc(requestedNumber)))
+            : DEFAULT_CONFIRM_TURNS
+          const mainHistory = collectRecentMainTurns(chatOrder, chatNodeStore, requested)
+          return {
+            requested,
+            used: mainHistory.filter((message) => message.role === 'user').length,
+            mainHistory,
+          }
+        }
+
         function beginInitial(epoch, wordValue, contextValue) {
           historyRef.current = []
           const userId = ++seqRef.current
@@ -817,24 +962,59 @@ window.__ModuleLoader__.load({
           void runRequest({ kind: 'initial', epoch, assistantId }, { word: wordValue, context: contextValue || '' })
         }
 
-        function sendFollowup() {
+        function beginAsk(epoch, wordValue, contextValue, question) {
+          const confirmInfo = buildConfirmInfo(question)
+          historyRef.current = []
+          const userId = ++seqRef.current
+          const assistantId = ++seqRef.current
+          const userMessage = { id: userId, role: 'user', text: question }
+          if (confirmInfo) {
+            userMessage.confirmTurnsUsed = confirmInfo.used
+            userMessage.confirmTurnsRequested = confirmInfo.requested
+          }
+          setMessages([
+            userMessage,
+            { id: assistantId, role: 'assistant', text: '', pending: true, status: 'streaming' },
+          ])
+          setAwaitingQuestion(false)
+          stopRequestedRef.current = false
+          const body = { mode: 'ask', word: wordValue, context: contextValue || '', question }
+          if (confirmInfo) body.mainHistory = confirmInfo.mainHistory
+          void runRequest({ kind: 'ask', epoch, assistantId, question }, body)
+        }
+
+        function sendQuestion() {
           if (busy || abortRef.current) return
           const question = draft.trim()
           if (!question) return
+          if (historyRef.current.length === 0) {
+            if (!awaitingQuestion && mode !== 'ask') return
+            setDraft('')
+            beginAsk(epochRef.current, word, typeof params.context === 'string' ? params.context : '', question)
+            return
+          }
           setDraft('')
+          const confirmInfo = buildConfirmInfo(question)
           const userId = ++seqRef.current
           const assistantId = ++seqRef.current
+          const userMessage = { id: userId, role: 'user', text: question }
+          if (confirmInfo) {
+            userMessage.confirmTurnsUsed = confirmInfo.used
+            userMessage.confirmTurnsRequested = confirmInfo.requested
+          }
           setMessages((previous) => [
             ...previous,
-            { id: userId, role: 'user', text: question },
+            userMessage,
             { id: assistantId, role: 'assistant', text: '', pending: true, status: 'streaming' },
           ])
           stopRequestedRef.current = false
-          void runRequest({ kind: 'followup', epoch: epochRef.current, assistantId, question }, {
+          const body = {
             word,
             question,
             history: historyRef.current.slice(),
-          })
+          }
+          if (confirmInfo) body.mainHistory = confirmInfo.mainHistory
+          void runRequest({ kind: 'followup', epoch: epochRef.current, assistantId, question }, body)
         }
 
         function stopGeneration() {
@@ -850,26 +1030,38 @@ window.__ModuleLoader__.load({
             beginInitial(epochRef.current, word, typeof params.context === 'string' ? params.context : '')
             return
           }
+          if (message.retryKind === 'ask' && message.retryQuestion) {
+            beginAsk(epochRef.current, word, typeof params.context === 'string' ? params.context : '', message.retryQuestion)
+            return
+          }
           if (message.retryKind === 'followup' && message.retryQuestion) {
             const question = message.retryQuestion
+            const confirmInfo = buildConfirmInfo(question)
             const userId = ++seqRef.current
             const assistantId = ++seqRef.current
+            const userMessage = { id: userId, role: 'user', text: question }
+            if (confirmInfo) {
+              userMessage.confirmTurnsUsed = confirmInfo.used
+              userMessage.confirmTurnsRequested = confirmInfo.requested
+            }
             setMessages((previous) => {
               const index = previous.findIndex((item) => item.id === message.id)
               if (index < 0) return previous
               const next = previous.slice()
               next.splice(index, 1)
               if (index > 0 && next[index - 1] && next[index - 1].role === 'user') next.splice(index - 1, 1)
-              next.push({ id: userId, role: 'user', text: question })
+              next.push(userMessage)
               next.push({ id: assistantId, role: 'assistant', text: '', pending: true, status: 'streaming' })
               return next
             })
             stopRequestedRef.current = false
-            void runRequest({ kind: 'followup', epoch: epochRef.current, assistantId, question }, {
+            const body = {
               word,
               question,
               history: historyRef.current.slice(),
-            })
+            }
+            if (confirmInfo) body.mainHistory = confirmInfo.mainHistory
+            void runRequest({ kind: 'followup', epoch: epochRef.current, assistantId, question }, body)
           }
         }
 
@@ -931,7 +1123,14 @@ window.__ModuleLoader__.load({
           const hasAnswer = messages.some((message) => message.role === 'assistant'
             && typeof message.text === 'string' && message.text.length > 0)
           if (word && !overlong && !busy && !hasAnswer) {
-            beginInitial(epochRef.current, word, typeof params.context === 'string' ? params.context : '')
+            if (mode === 'ask') {
+              historyRef.current = []
+              setMessages([])
+              setCanFollowup(false)
+              setAwaitingQuestion(true)
+            } else {
+              beginInitial(epochRef.current, word, typeof params.context === 'string' ? params.context : '')
+            }
           }
         }
 
@@ -1032,28 +1231,43 @@ window.__ModuleLoader__.load({
         } else {
           body = h(React.Fragment, null,
             h('div', { className: 'aiwi-chat', ref: chatRef },
+              awaitingQuestion
+                ? h('div', { className: 'aiwi-awaiting' },
+                    h('div', { className: 'aiwi-awaiting-title' }, t('awaitingTitle')),
+                    h('p', { className: 'aiwi-awaiting-hint' }, t('awaitingHint').replace('{word}', word)),
+                    h('p', { className: 'aiwi-help' }, t('awaitingConfirmHint')))
+                : null,
               messages.map((message) => message.role === 'user'
                 ? h('div', { className: 'aiwi-msg-user', key: message.id },
-                    h('div', { className: 'aiwi-msg-user-bubble' }, message.text))
+                    h('div', { className: 'aiwi-msg-user-stack' },
+                      h('div', { className: 'aiwi-msg-user-bubble' }, message.text),
+                      message.confirmTurnsRequested !== undefined
+                        ? h('div', { className: 'aiwi-confirm-meta' },
+                            t('confirmMeta')
+                              .replace('{used}', String(message.confirmTurnsUsed || 0))
+                              .replace('{requested}', String(message.confirmTurnsRequested)))
+                        : null))
                 : renderAssistant(message))),
-            (canFollowup || busy)
+            (awaitingQuestion || canFollowup || busy)
               ? h(React.Fragment, null,
                   h('div', { className: 'aiwi-composer' },
                     h('input', {
-                      className: 'aiwi-input', type: 'text', value: draft, placeholder: t('placeholder'),
-                      'aria-label': t('placeholder'), spellCheck: false,
+                      ref: inputRef,
+                      className: 'aiwi-input', type: 'text', value: draft,
+                      placeholder: awaitingQuestion ? t('askPlaceholder') : t('placeholder'),
+                      'aria-label': awaitingQuestion ? t('askPlaceholder') : t('placeholder'), spellCheck: false,
                       onChange: (event) => setDraft(event.target.value),
                       onKeyDown: (event) => {
                         if (event.key === 'Enter' && !(event.nativeEvent && event.nativeEvent.isComposing)) {
                           event.preventDefault()
-                          sendFollowup()
+                          sendQuestion()
                         }
                       },
                     }),
                     busy ? h('button', { type: 'button', className: 'aiwi-button', onClick: stopGeneration }, t('stop')) : null,
                     h('button', {
                       type: 'button', className: 'aiwi-button is-primary',
-                      disabled: busy || !draft.trim(), onClick: sendFollowup,
+                      disabled: busy || !draft.trim(), onClick: sendQuestion,
                     }, t('send'))),
                   h('div', { className: 'aiwi-footer' }, t('disclaimer')))
               : null)
@@ -1083,6 +1297,7 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
+      __test: { isConfirmQuestion, extractBlockText, collectRecentMainTurns, DEFAULT_CONFIRM_TURNS, MAX_CONFIRM_TURNS },
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, 'zh', ZH), 'ai-word-intro: zh copy')
         ctx.effect(() => ctx.locale.register(NS, 'en', EN), 'ai-word-intro: en copy')
